@@ -4,6 +4,7 @@ import {
   FLIGHT_PAN_MS,
   FLIGHT_ZOOM_MS,
   NEAR_MOVE_MS,
+  planDirectMove,
   planViewFlight,
   viewFlightDuration,
 } from '@/features/map/lib/mapViewFlight';
@@ -57,5 +58,19 @@ describe('planViewFlight', () => {
 
   it('걸리는 시간은 단계 시간의 합이다', () => {
     expect(viewFlightDuration(plan(5_300))).toBe(FLIGHT_ZOOM_MS * 2 + FLIGHT_PAN_MS);
+  });
+});
+
+describe('planDirectMove(매물 넘기기)', () => {
+  it('화면 긴 변 안이면 짧게 옮기고(pan), 더 멀면 비행 없이 바로 옮긴다(jump)', () => {
+    expect(planDirectMove({ distancePx: 300, viewport, sameZoom: true })).toBe('pan');
+    expect(planDirectMove({ distancePx: 700, viewport, sameZoom: true })).toBe('pan');
+    expect(planDirectMove({ distancePx: 701, viewport, sameZoom: true })).toBe('jump');
+    expect(planDirectMove({ distancePx: 5_000, viewport, sameZoom: true })).toBe('jump');
+  });
+
+  it('확대 단계가 바뀌거나 거리를 모르면 바로 옮긴다', () => {
+    expect(planDirectMove({ distancePx: 100, viewport, sameZoom: false })).toBe('jump');
+    expect(planDirectMove({ distancePx: Number.POSITIVE_INFINITY, viewport, sameZoom: true })).toBe('jump');
   });
 });

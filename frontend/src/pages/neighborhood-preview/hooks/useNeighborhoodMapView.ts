@@ -674,6 +674,12 @@ const useNeighborhoodMapView = (
       if (row.latitude !== null && row.longitude !== null)
         preview.focusPoint({ latitude: row.latitude, longitude: row.longitude });
     },
+    /** 매물 시트의 이전, 다음 매물 화살표. 확대 단계는 두고 그 매물 자리로 한 번에 옮긴다(줄였다가 옮기고 다시 확대하지 않는다). */
+    stepMyProperty: (row: MyPropertyRow) => {
+      openProperty(row.propertyId);
+      if (row.latitude !== null && row.longitude !== null)
+        preview.focusPoint({ latitude: row.latitude, longitude: row.longitude }, 'direct');
+    },
     /** 동네·조건을 바꾸거나 다시 고를 때 열어 둔 정보를 닫는다. */
     closeLayers,
   };

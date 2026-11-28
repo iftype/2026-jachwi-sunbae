@@ -34,6 +34,7 @@ vi.mock('../ui/record-stepper/RecordStepper', () => ({
 }));
 
 const showRecordOnMap = vi.fn();
+const stepRecordOnMap = vi.fn();
 
 const renderPage = () => {
   const records = {
@@ -46,6 +47,7 @@ const renderPage = () => {
     setSelectedId: vi.fn(),
     setNotice: vi.fn(),
     showRecordOnMap,
+    stepRecordOnMap,
     notice: '',
     headingRef: { current: null },
   } as unknown as RecordsState;
@@ -61,6 +63,7 @@ describe('RecordsDesktopPage 상세 패널 접힘', () => {
   beforeEach(() => {
     localStorage.clear();
     showRecordOnMap.mockReset();
+    stepRecordOnMap.mockReset();
   });
   afterEach(() => {
     act(() => setDetailCollapsed(false));
@@ -86,13 +89,15 @@ describe('RecordsDesktopPage 상세 패널 접힘', () => {
     renderPage();
     act(() => screen.getByRole('button', { name: '다음 매물', hidden: true }).click());
     expect(isDetailCollapsed()).toBe(true);
-    expect(showRecordOnMap).toHaveBeenCalledWith('3');
+    // 화살표는 줄였다가 다시 확대하는 비행 없이 한 번에 옮기는 매물 넘기기(`stepRecordOnMap`)로 간다.
+    expect(stepRecordOnMap).toHaveBeenCalledWith('3');
+    expect(showRecordOnMap).not.toHaveBeenCalled();
   });
 
   it('이전, 다음 버튼은 펼친 상태를 그대로 둔다', () => {
     renderPage();
     act(() => screen.getByRole('button', { name: '다음 매물' }).click());
     expect(isDetailCollapsed()).toBe(false);
-    expect(showRecordOnMap).toHaveBeenCalledWith('3');
+    expect(stepRecordOnMap).toHaveBeenCalledWith('3');
   });
 });

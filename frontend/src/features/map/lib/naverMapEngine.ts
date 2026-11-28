@@ -2,7 +2,7 @@ import type { MapBounds, MapMarker } from '../model/Map';
 import { clampToSouthKorea, SOUTH_KOREA_BOUNDS } from './mapLocation';
 import { markerAnchorTransform } from './mapMarkerPresentation';
 import { MAP_TIMING, markMapTiming } from './mapTiming';
-import { NEAR_MOVE_MS, planViewFlight, viewFlightDuration } from './mapViewFlight';
+import { NEAR_MOVE_MS, planDirectMove, planViewFlight, viewFlightDuration } from './mapViewFlight';
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 const NAVER_ZOOM_BASE = 20;
 const MIN_NAVER_ZOOM = 6;
@@ -163,6 +163,34 @@ const flyView = (map: NaverMap, center: NaverLatLng, zoom: number): number => {
   return viewFlightDuration(steps);
 };
 
+/**
+ * 확대 단계는 두고 그 자리로 한 번에 옮긴다(`planDirectMove`). 가까우면 `panTo`로 짧게 미끄러지고, 멀면 바로 옮긴다.
+ * 옮기는 데 걸리는 시간(ms)을 돌려준다. 바로 옮겼으면 0이다.
+ */
+const moveViewDirectly = (map: NaverMap, center: NaverLatLng, zoom: number): number => {
+  const projection = map.getProjection?.();
+  const size = map.getSize?.();
+  const sameZoom = map.getZoom() === zoom;
+  const distancePx =
+    projection?.fromCoordToOffset === undefined || size === undefined
+      ? Number.POSITIVE_INFINITY
+      : screenDistance(projection.fromCoordToOffset(map.getCenter()), projection.fromCoordToOffset(center));
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  if (!reducedMotion && planDirectMove({ distancePx, viewport: size ?? { width: 0, height: 0 }, sameZoom }) === 'pan') {
+    if (map.panTo) {
+      map.panTo(center, { duration: NEAR_MOVE_MS, easing: 'easeOutCubic' });
+      return NEAR_MOVE_MS;
+    }
+    if (map.morph) {
+      map.morph(center, zoom, { duration: NEAR_MOVE_MS, easing: 'easeOutCubic' });
+      return NEAR_MOVE_MS;
+    }
+  }
+  if (!sameZoom) map.setZoom(zoom);
+  map.setCenter(center);
+  return 0;
+};
+
 export type LiveEngine = {
   label: string;
   load: () => Promise<void>;
@@ -175,6 +203,11 @@ export type LiveEngine = {
   setZoom: (map: LiveMap, level: number) => void;
   /** 시점을 애니메이션으로 옮긴다. 다 옮기기까지 걸리는 시간(ms)을 돌려준다. 바로 옮겼으면 0이다. */
   animateView: (map: LiveMap, center: LiveLatLng, level: number) => number;
+  /**
+   * 매물 넘기기처럼 그 자리로 한 번에 옮긴다. 줄였다가 옮기고 다시 확대하지 않는다(`animateView`와 다르다).
+   * 걸리는 시간(ms)을 돌려준다. 바로 옮겼으면 0이다.
+   */
+  moveView: (map: LiveMap, center: LiveLatLng, level: number) => number;
   /** 지도가 알고 있는 자기 크기(px). 칸 크기와 다르면 `relayout`으로 맞춘다. */
   getSize: (map: LiveMap) => { width: number; height: number };
   relayout: (map: LiveMap) => void;
@@ -241,6 +274,10 @@ export const naverEngine = (clientId: string, customStyleId?: string): LiveEngin
       return 0;
     }
     return flyView(map, center, zoom);
+  },
+  moveView: (map, center, level) => {
+    stopViewFlight(map);
+    return moveViewDirectly(map, center, toNaverZoom(level));
   },
   getSize: (map) => {
     const size = map.getSize();

@@ -520,6 +520,40 @@ describe('Naver 지도 상태 동기화', () => {
     expect(maps[0].size).toEqual({ width: 640, height: 800 });
   });
 
+  it('가운데를 move: direct로 바꾸면(매물 넘기기) 줄였다가 옮기지 않고 확대 단계 그대로 한 번에 옮긴다', async () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    const { rerender } = renderWithConfig(
+      <MapCanvas center={{ latitude: 37.5, longitude: 127 }} level={4} animateView />,
+    );
+    await waitFor(() => expect(maps).toHaveLength(1));
+    // 위도 0.001마다 화면 100px로 두어, 0.05도(5,000px) 떨어진 매물은 화면보다 훨씬 멀다.
+    const map = Object.assign(maps[0], {
+      morph: vi.fn(),
+      panTo: vi.fn(),
+      getProjection: () => ({
+        fromOffsetToCoord: () => new FakeLatLng(0, 0),
+        fromCoordToOffset: (target: FakeLatLng) => ({ x: 0, y: target.lat() * 100_000 }),
+      }),
+    });
+    rerender(<MapCanvas center={{ latitude: 37.55, longitude: 127, move: 'direct' }} level={4} animateView />);
+    await waitFor(() => expect(map.setCenter).toHaveBeenCalled());
+    expect(map.morph).not.toHaveBeenCalled();
+    expect(map.panTo).not.toHaveBeenCalled();
+    expect(map.setZoom).not.toHaveBeenCalled();
+    expect(map.zoom).toBe(16);
+
+    // 같은 거리라도 기본 이동(fly)은 줄였다가 옮기는 비행을 쓴다(현재 위치 버튼 등은 그대로다).
+    rerender(<MapCanvas center={{ latitude: 37.6, longitude: 127 }} level={4} animateView />);
+    await waitFor(() => expect(map.morph).toHaveBeenCalled());
+    expect(map.morph.mock.calls[0]?.[1]).toBeLessThan(16);
+  });
+
   it('옆 칸이 열려 지도 칸 크기가 바뀐 채로 시점을 옮기면, 옮기기 전에 크기를 맞춰 한 번에 옮긴다', async () => {
     vi.stubGlobal(
       'ResizeObserver',

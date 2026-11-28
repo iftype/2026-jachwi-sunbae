@@ -96,3 +96,49 @@ describe('naverEngine.animateView', () => {
     expect(map.morph.mock.calls[1]?.[0]).toBe(next);
   });
 });
+
+/**
+ * 매물 넘기기(이전, 다음 매물)는 `animateView`의 세 단계 비행(줄이기, 옮기기, 확대하기) 대신 `moveView`로 한 번에 옮긴다.
+ * 주인 화면에서 화살표를 누를 때마다 지도가 멀어졌다가 옮기고 다시 가까워졌다.
+ */
+describe('naverEngine.moveView', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const engine = naverEngine('test');
+  const LEVEL = 4;
+  const withPan = () => {
+    const { map } = fakeMap();
+    return { map: { ...map, panTo: vi.fn() } };
+  };
+
+  it('가까운 매물은 확대 단계를 두고 panTo 한 번으로 짧게 옮긴다', () => {
+    const { map } = withPan();
+    const target = coord(37.483, 126.95);
+    const duration = engine.moveView(map as never, target as never, LEVEL);
+    expect(map.panTo).toHaveBeenCalledTimes(1);
+    expect(map.panTo.mock.calls[0]?.[0]).toBe(target);
+    expect(map.morph).not.toHaveBeenCalled();
+    expect(map.setZoom).not.toHaveBeenCalled();
+    expect(duration).toBe(NEAR_MOVE_MS);
+  });
+
+  it('먼 매물(10km)도 줄였다가 옮기지 않고 확대 단계 그대로 바로 옮긴다', () => {
+    const { map } = withPan();
+    const target = coord(37.533, 126.95);
+    const duration = engine.moveView(map as never, target as never, LEVEL);
+    vi.advanceTimersByTime(2_000);
+    expect(map.morph).not.toHaveBeenCalled();
+    expect(map.panTo).not.toHaveBeenCalled();
+    expect(map.setZoom).not.toHaveBeenCalled();
+    expect(map.setCenter).toHaveBeenCalledTimes(1);
+    expect(map.setCenter).toHaveBeenCalledWith(target);
+    expect(duration).toBe(0);
+  });
+
+  it('panTo가 없는 지도는 같은 확대 단계의 morph 한 번으로 옮긴다', () => {
+    const { map } = fakeMap();
+    engine.moveView(map as never, coord(37.483, 126.95) as never, LEVEL);
+    expect(map.morph).toHaveBeenCalledTimes(1);
+    expect(map.morph.mock.calls[0]?.[1]).toBe(16);
+  });
+});
