@@ -10,7 +10,7 @@ const renderSheet = () =>
   render(
     <BottomSheet
       title="동네 정보"
-      fullPage={false}
+
       onClose={() => undefined}
       floating={
         <button type="button" className={hideWhenSheetExpanded} aria-label="내 현재 위치로 이동">
@@ -36,11 +36,10 @@ describe('BottomSheet floating 현재 위치 버튼', () => {
     expect(getComputedStyle(button).visibility).not.toBe('hidden');
   });
 
-  it('층 순서는 띄운 버튼 < 지도 위 카드 <= 시트 < 화면 전체 시트다', () => {
+  it('층 순서는 띄운 버튼 < 지도 위 카드 <= 시트다', () => {
     const cards = [MAP_LAYER.header, MAP_LAYER.bookmarkToggle, MAP_LAYER.categoryRail];
     expect(cards.every((card) => MAP_LAYER.sheetFloating < card)).toBe(true);
     expect(cards.every((card) => card <= MAP_LAYER.sheet)).toBe(true);
-    expect(MAP_LAYER.sheet).toBeLessThan(MAP_LAYER.fullPageSheet);
   });
 
   it('시트를 크게 열면 숨기고, 다시 낮추면 보인다', () => {

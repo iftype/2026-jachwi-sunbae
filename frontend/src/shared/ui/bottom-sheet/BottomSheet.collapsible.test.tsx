@@ -10,7 +10,7 @@ const renderSheet = (
   render(
     <BottomSheet
       title="선택한 매물"
-      fullPage={false}
+
       collapsible
       onClose={props.onClose ?? (() => undefined)}
       {...props}
@@ -63,7 +63,7 @@ const SharedSheet = ({ isOpen = true }: { isOpen?: boolean }) => {
   return (
     <BottomSheet
       title="선택한 매물"
-      fullPage={false}
+
       collapsible
       initialMode={collapsed ? 'peek' : 'default'}
       onModeChange={(mode) => setSheetCollapsed(mode === 'peek')}

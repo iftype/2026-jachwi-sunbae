@@ -20,15 +20,13 @@ type BottomSheetProps = {
   showCloseButton?: boolean;
   initialHeightPercent?: number;
   resizable?: boolean;
-  /** 끝까지 끌어 올리면 모서리와 위 여백 없이 화면 전체를 덮는 페이지로 연다. 기본으로 켜고, 페이지로 열면 안 되는 화면만 끈다. */
-  fullPage?: boolean;
   /** 값이 바뀔 때마다 제목만 보이는 높이로 내린다. 지도 빈 곳을 찍으면 시트를 비키게 할 때 쓴다. */
   peekSignal?: number;
   /** 있으면 제목 왼쪽에 뒤로가기를 둔다. 시트 안에서 목록→정보로 넘어갔을 때 목록으로 돌아가게 한다. */
   onBack?: () => void;
   /** 제목 오른쪽 끝에 둘 동작(외부 링크 아이콘 등). 페이지로 열려 닫기가 생기면 그 왼쪽에 둔다. */
   headerEnd?: ReactNode;
-  /** 시트를 크게(expanded, full) 열면 `headerEnd`를 숨긴다. 작게 올라와 있을 때만 쓰는 이동 도구용이다. */
+  /** 시트를 크게(expanded) 열면 `headerEnd`를 숨긴다. 작게 올라와 있을 때만 쓰는 이동 도구용이다. */
   hidesHeaderEndWhenExpanded?: boolean;
   /** 제목 아래 작은 한 줄(주소 등). */
   subtitle?: string;
@@ -44,7 +42,7 @@ type BottomSheetProps = {
   initialMode?: SheetMode;
   /**
    * 끌어 올리거나 키보드로 펼칠 수 있는 가장 높은 단계. `default`면 처음 높이가 끝이라 위로 끌어도 그 높이에 머문다.
-   * 내리기와 닫기는 그대로다. 주지 않으면 `fullPage`에 따라 `full`이나 `expanded`까지 연다.
+   * 내리기와 닫기는 그대로다. 주지 않으면 크게(`expanded`)까지 연다.
    */
   maxMode?: SheetMode;
   /** 높이 단계가 바뀌면(처음 열 때 포함) 알린다. */
@@ -58,8 +56,16 @@ type BottomSheetProps = {
   className?: string;
 };
 
-/** 시트 높이 단계. 낮은 것부터 제목만(peek), 처음 높이(default), 크게(expanded), 화면 전체(full). */
-export type SheetMode = 'peek' | 'default' | 'expanded' | 'full';
+/** 시트 높이 단계. 낮은 것부터 제목만(peek), 처음 높이(default), 크게(expanded). */
+export type SheetMode = 'peek' | 'default' | 'expanded';
+
+/**
+ * 시트가 올라갈 수 있는 가장 높은 높이(시트가 놓인 칸 대비 %). 처음 높이, 크게 연 높이, 끄는 동안의 높이 모두 이 위로 가지 않는다.
+ * 예전에는 끝까지 올리면 화면 전체를 덮는 페이지(full)로 열었는데, 손잡이와 제목줄과 목록이 화면 맨 위 머리와 겹쳐 쌓여 보였다.
+ * 이제 모든 시트가 화면 위쪽(머리, 칩 줄)을 남긴다.
+ */
+const SHEET_MAX_PERCENT = 75;
+const SHEET_MIN_PERCENT = 25;
 
 const BottomSheet = ({
   title,
@@ -72,7 +78,6 @@ const BottomSheet = ({
   showCloseButton = true,
   initialHeightPercent = 58,
   resizable = true,
-  fullPage = true,
   peekSignal,
   onBack,
   headerEnd,
@@ -97,18 +102,24 @@ const BottomSheet = ({
     setLastInitialMode(initialMode);
     if (initialMode === 'default' && mode === 'peek') setMode('default');
   }
-  const allModes: SheetMode[] = fullPage ? ['peek', 'default', 'expanded', 'full'] : ['peek', 'default', 'expanded'];
+  const allModes: SheetMode[] = ['peek', 'default', 'expanded'];
   const maxIndex = maxMode === undefined ? -1 : allModes.indexOf(maxMode);
   const modes = maxIndex < 0 ? allModes : allModes.slice(0, maxIndex + 1);
   const canExpand = modes.includes('expanded');
-  const canOpenFull = modes.includes('full');
   const [lastPeekSignal, setLastPeekSignal] = useState(peekSignal);
   if (lastPeekSignal !== peekSignal) {
     setLastPeekSignal(peekSignal);
     setMode('peek');
   }
   // frame: 끌기 시작에 한 번 늘려 둔 시트 실제 높이. 끄는 동안은 이 높이를 그대로 두고 transform으로만 움직인다.
-  const gesture = useRef<{ startY: number; height: number; limit: number; frame: number | null } | null>(null);
+  const gesture = useRef<{
+    startX: number;
+    startY: number;
+    height: number;
+    limit: number;
+    frame: number | null;
+  } | null>(null);
+  // 누른 뒤 손가락이 움직였는지. 끌었거나 옆으로 쓸었으면 손을 뗄 때 누르기(펼치기)로 치지 않는다.
   const dragged = useRef(false);
   const sheetRef = useRef<HTMLElement>(null);
   const floatingRef = useRef<HTMLDivElement>(null);
@@ -121,7 +132,7 @@ const BottomSheet = ({
     floatingLayer.style.setProperty('--keyboard-inset', sheet.style.getPropertyValue('--keyboard-inset'));
     floatingLayer.style.transform = sheet.style.transform;
   };
-  const hasFloating = Boolean(floating) && mode !== 'full';
+  const hasFloating = Boolean(floating);
   useLayoutEffect(() => {
     if (!hasFloating) return;
     syncFloating();
@@ -154,14 +165,12 @@ const BottomSheet = ({
   }, []);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
-  const isFullPage = mode === 'full';
   useEffect(() => {
     (showCloseButton ? closeButtonRef.current : resizable ? handleRef.current : sheetRef.current)?.focus({
       preventScroll: true,
     });
   }, [showCloseButton, resizable]);
-  // 페이지로 열리면 끌개가 사라지므로 헤더의 뒤로가기·닫기로 다룬다.
-  const back = onBack ?? (isFullPage ? () => setMode('default') : undefined);
+  const back = onBack;
   // 끄는 동안 직접 넣은 인라인 높이와 위치를 지운다. 놓은 뒤 높이는 mode가 정한다.
   const clearDrag = () => {
     const sheet = sheetRef.current;
@@ -170,6 +179,12 @@ const BottomSheet = ({
     sheet.style.removeProperty('transform');
     delete sheet.dataset.dragging;
     syncFloating();
+  };
+  // 옆으로 쓸거나 누르는 동작은 시트 끌기로 잡지 않는다. 손을 놓을 때까지 시트를 그대로 둔다.
+  const abandon = (event: PointerEvent<HTMLButtonElement>) => {
+    gesture.current = null;
+    event.currentTarget.releasePointerCapture?.(event.pointerId);
+    clearDrag();
   };
   const finish = (event: PointerEvent<HTMLButtonElement>) => {
     const start = gesture.current;
@@ -182,8 +197,7 @@ const BottomSheet = ({
     else if (released < start.limit * 0.25) {
       if (collapsible) setMode('peek');
       else onClose();
-    } else if (canOpenFull && released > start.limit * 0.85) setMode('full');
-    else setMode(canExpand && released > start.limit * 0.6 ? 'expanded' : 'default');
+    } else setMode(canExpand && released > start.limit * 0.6 ? 'expanded' : 'default');
   };
   return (
     <>
@@ -198,11 +212,11 @@ const BottomSheet = ({
         aria-label={title}
         tabIndex={-1}
         data-resizable={resizable}
-        data-expanded={mode === 'expanded' || mode === 'full' || undefined}
+        data-expanded={mode === 'expanded' || undefined}
         data-mode={mode}
         style={
           {
-            '--sheet-default-height': `${Math.max(25, Math.min(88, initialHeightPercent))}%`,
+            '--sheet-default-height': `${Math.max(SHEET_MIN_PERCENT, Math.min(SHEET_MAX_PERCENT, initialHeightPercent))}%`,
           } as CSSProperties
         }
         onKeyDown={(event) => {
@@ -212,7 +226,7 @@ const BottomSheet = ({
           }
         }}
       >
-        {resizable && !isFullPage && (
+        {resizable && (
           <button
             ref={handleRef}
             className={styles.grabber}
@@ -225,6 +239,7 @@ const BottomSheet = ({
               const sheet = sheetRef.current;
               if (!sheet) return;
               gesture.current = {
+                startX: event.clientX,
                 startY: event.clientY,
                 height: sheet.getBoundingClientRect().height,
                 limit: sheet.parentElement?.getBoundingClientRect().height ?? window.innerHeight,
@@ -235,10 +250,20 @@ const BottomSheet = ({
             onPointerMove={(event) => {
               const start = gesture.current;
               const sheet = sheetRef.current;
-              if (!start || !sheet || Math.abs(event.clientY - start.startY) < 6) return;
-              dragged.current = true;
-              // 펼칠 단계가 없으면 처음 높이 위로는 끌려 올라가지 않는다.
-              const max = canExpand || mode === 'peek' ? start.limit * (canOpenFull ? 1 : 0.9) : start.height;
+              if (!start || !sheet) return;
+              const dx = Math.abs(event.clientX - start.startX);
+              const dy = Math.abs(event.clientY - start.startY);
+              if (start.frame === null) {
+                if (Math.max(dx, dy) < 6) return;
+                dragged.current = true;
+                // 처음 움직임이 세로보다 가로로 크면 옆으로 쓰는 동작이다. 시트를 끌지 않고 이번 누름을 놓아준다.
+                if (dx > dy) {
+                  abandon(event);
+                  return;
+                }
+              }
+              // 펼칠 단계가 없으면 처음 높이 위로는 끌려 올라가지 않는다. 펼칠 수 있어도 가장 높은 높이(SHEET_MAX_PERCENT) 위로는 가지 않는다.
+              const max = canExpand || mode === 'peek' ? (start.limit * SHEET_MAX_PERCENT) / 100 : start.height;
               const target = Math.max(80, Math.min(max, start.height + start.startY - event.clientY));
               // 높이를 바꾸면 움직일 때마다 시트 안 전체를 다시 배치하고 그린다. 시작에 한 번만 최대 높이로 늘리고,
               // 그 뒤로는 보이는 높이만큼만 올라오게 아래로 밀어(transform) 합성만 일어나게 한다.
@@ -248,15 +273,12 @@ const BottomSheet = ({
                 // max-height에 걸리면 덜 늘어나므로 실제 높이를 기준으로 민다.
                 start.frame = sheet.getBoundingClientRect().height;
               }
-              sheet.style.transform = `translateY(${Math.max(0, start.frame - Math.min(target, start.frame))}px)`;
+              // 끄는 동안에도 3D 변환으로 두어, 시트가 처음부터 올라가 있던 자기 레이어(translateZ)에서 내려오지 않게 한다(아래 sheet 스타일 참고).
+              sheet.style.transform = `translate3d(0, ${Math.max(0, start.frame - Math.min(target, start.frame))}px, 0)`;
               syncFloating();
             }}
             onPointerUp={finish}
-            onPointerCancel={(event) => {
-              gesture.current = null;
-              clearDrag();
-              event.currentTarget.releasePointerCapture?.(event.pointerId);
-            }}
+            onPointerCancel={abandon}
             // 누르기만 해서는 높이를 바꾸지 않는다. 끌어서 바꾸고, 키보드는 위·아래 화살표로 한 단계씩 바꾼다.
             onClick={() => {
               const wasDragged = dragged.current;
@@ -283,8 +305,8 @@ const BottomSheet = ({
             <h2 className={hideTitle ? 'sr-only' : undefined}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          {hidesHeaderEndWhenExpanded && (mode === 'expanded' || mode === 'full') ? null : headerEnd}
-          {collapsible && !isFullPage && (
+          {hidesHeaderEndWhenExpanded && mode === 'expanded' ? null : headerEnd}
+          {collapsible && (
             <button
               type="button"
               aria-label={mode === 'peek' ? '시트 펼치기' : '시트 접기'}
@@ -294,7 +316,7 @@ const BottomSheet = ({
               <Icon name={mode === 'peek' ? 'chevron-up' : 'chevron-down'} size={20} />
             </button>
           )}
-          {(showCloseButton || isFullPage) && (
+          {showCloseButton && (
             <button
               ref={closeButtonRef}
               type="button"
@@ -324,7 +346,11 @@ const styles = {
       right: 0;
       bottom: calc(var(--map-sheet-bottom, 0px) + var(--keyboard-inset, 0px));
       height: var(--sheet-height, var(--sheet-default-height, 58%));
-      max-height: calc(100% - var(--map-sheet-bottom, 0px) - var(--keyboard-inset, 0px) - 1rem);
+      /* 내용 높이를 따르는 시트(height: auto)도 가장 높은 높이 위로는 올라가지 않는다. */
+      max-height: min(
+        calc(100% - var(--map-sheet-bottom, 0px) - var(--keyboard-inset, 0px) - 1rem),
+        ${SHEET_MAX_PERCENT}%
+      );
       display: flex;
       flex-direction: column;
       z-index: ${MAP_LAYER.sheet};
@@ -339,7 +365,7 @@ const styles = {
       /* 시트 위로 띄운 버튼(floating)이 잘리지 않게 넘치는 것은 자르지 않는다. 내용은 content 안에서 스크롤한다. */
 
       &[data-mode='expanded'] {
-        height: var(--sheet-height, 88%);
+        height: var(--sheet-height, ${SHEET_MAX_PERCENT}%);
       }
 
       /* 제목만 남기고 내린다. 높이는 손잡이와 제목줄에 맞춘다(제목 아래 줄이 있어도 잘리지 않는다). 내용은 끄는 동안에만 보인다. */
@@ -350,18 +376,6 @@ const styles = {
       /* 끄는 동안은 transform만 바꾸므로 미리 레이어로 올려 둔다. */
       &[data-dragging='true'] {
         will-change: transform;
-      }
-
-      /* 끝까지 올리면 화면 전체를 덮는 페이지가 된다. 시트가 지도 칸 안에 있어도(저렴한 한 끼처럼 위에 머리와 탭이 있는 화면)
-         그 칸이 아니라 화면 맨 위까지 덮는다. */
-      &[data-mode='full'] {
-        position: fixed;
-        inset: 0;
-        z-index: ${MAP_LAYER.fullPageSheet};
-        height: auto;
-        max-height: none;
-        border-radius: 0;
-        box-shadow: none;
       }
 
       /* 태블릿(768~1023px)은 휴대폰 화면 구성을 써서 시트도 화면 폭을 채운다. 데스크탑만 30rem 폭으로 가운데에 띄운다. */
@@ -444,10 +458,6 @@ const styles = {
       padding-top: 1.25rem;
     }
 
-    .BottomSheet-sheet[data-mode='full'] & {
-      padding-top: calc(env(safe-area-inset-top) + 0.5rem);
-    }
-
     & button {
       display: grid;
       place-items: center;
@@ -507,6 +517,12 @@ const styles = {
     min-height: 0;
     flex: 1;
     padding: 0 1.25rem 1.5rem;
+
+    /* 끄는 동안은 안을 스크롤하지 않는다. 아이폰 사파리는 끌기 시작에 시트를 늘릴 때 스크롤 칸이 늘어난 부분을 다시 그리지 않아
+       중간 높이에서 글이 비어 보일 수 있었다. 끄는 동안 스크롤 칸을 풀어 시트와 함께 그리게 한다. */
+    .BottomSheet-sheet[data-dragging] & {
+      overflow-y: hidden;
+    }
 
     /* 접힌 시트는 제목만 보인다. 첫 내용 윗부분이 제목 아래로 비치지 않게 숨기고, 끌어 올리는 동안에는 다시 보인다. */
     .BottomSheet-sheet[data-mode='peek']:not([data-dragging]) & {

@@ -6,7 +6,7 @@ import BottomSheet from './BottomSheet';
 const renderSheet = (onClose = vi.fn()) => {
   render(
     <div>
-      <BottomSheet title="장충동" fullPage={false} maxMode="default" onClose={onClose}>
+      <BottomSheet title="장충동" maxMode="default" onClose={onClose}>
         내용
       </BottomSheet>
     </div>,
@@ -37,7 +37,7 @@ describe('BottomSheet 가장 높은 단계(maxMode)', () => {
     fireEvent.pointerDown(handle, { button: 0, clientY: 600, pointerId: 1 });
     fireEvent.pointerMove(handle, { clientY: 100, pointerId: 1 });
     expect(sheet.style.getPropertyValue('--sheet-height')).toBe('300px');
-    expect(sheet.style.transform).toBe('translateY(0px)');
+    expect(sheet.style.transform).toBe('translate3d(0, 0px, 0)');
   });
 
   it('키보드 위 화살표로도 펼치지 않고, 아래로 내리기와 닫기는 그대로다', () => {
@@ -56,7 +56,7 @@ describe('BottomSheet 가장 높은 단계(maxMode)', () => {
   it('maxMode가 없으면 끌어 올려 크게 연다', () => {
     render(
       <div>
-        <BottomSheet title="매물" fullPage={false} onClose={() => undefined}>
+        <BottomSheet title="매물" onClose={() => undefined}>
           내용
         </BottomSheet>
       </div>,
