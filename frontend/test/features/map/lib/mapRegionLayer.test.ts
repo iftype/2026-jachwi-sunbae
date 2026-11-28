@@ -376,18 +376,31 @@ describe('경계 레이어', () => {
     expect(overlays[3].content).toHaveTextContent('월세 55만');
   });
 
-  it('휴대폰 이름표는 데스크탑과 같은 7단계부터 보이고, 고른 동은 강조해 앞에 둔다', () => {
+  it('휴대폰 이름표는 데스크탑 월세 라벨(7단계)보다 한 단계 먼 8단계부터 보이고, 고른 동은 강조해 앞에 둔다', () => {
     const { layer, overlays, engine, setLevel } = setup();
     const rentLabel = { price: null, count: 0, sparse: false, filteredOut: false, commute: '12분' };
     const regions = [region('a', { center: { latitude: 37.5, longitude: 127 }, rentLabel })];
-    setLevel(8);
+    setLevel(9);
     layer.sync(regions, null, 'chip');
     expect(overlays).toHaveLength(0);
-    setLevel(7);
+    setLevel(8);
     layer.sync(regions, 'a', 'chip');
     expect(overlays).toHaveLength(1);
     expect(overlays[0].content).toHaveAttribute('aria-pressed', 'true');
     expect(engine.createOverlay.mock.calls[0][3]).toBeGreaterThan(5);
+  });
+
+  it('데스크탑 월세 라벨은 그대로 7단계부터 보인다', () => {
+    const { layer, overlays, setLevel } = setup();
+    const rentLabel = { price: '55만', count: 40, sparse: false, filteredOut: false, commute: '12분' };
+    const regions = [region('a', { center: { latitude: 37.5, longitude: 127 }, rentLabel })];
+    setLevel(8);
+    layer.sync(regions, null, 'full');
+    expect(overlays).toHaveLength(0);
+    setLevel(7);
+    layer.sync(regions, null, 'full');
+    expect(overlays).toHaveLength(1);
+    expect(overlays[0].content).toHaveTextContent('월세 55만');
   });
 
   it('휴대폰 이름표가 서로 겹치면 고른 동, 찜한 동, 통근이 짧은 동 순으로 남기고 나머지는 숨긴다', () => {

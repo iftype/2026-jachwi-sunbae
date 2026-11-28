@@ -21,6 +21,11 @@ export const READY_TIMEOUT_MS = 3000;
  * 더 멀리서는 동 수백 개 라벨이 겹쳐 읽히지 않아, 이름만 남기지 않고 라벨을 모두 숨긴다.
  */
 export const RENT_LABEL_SHOW_LEVEL = 7;
+/**
+ * 휴대폰 `동 이름 통근 시간` 이름표는 데스크탑 월세 라벨보다 한 단계 더 멀리서부터 보인다.
+ * 이름표가 작고 서로 겹치면 숨기므로(`pickVisibleChips`) 더 넓게 볼 때도 읽힌다. 데스크탑 기준은 그대로 둔다.
+ */
+export const MOBILE_CHIP_SHOW_LEVEL = RENT_LABEL_SHOW_LEVEL + 1;
 /** 마우스를 올린 동네를 이만큼 진하게 한다. 옅게 깐 색에 맞춰 조금만 올린다. */
 const HOVER_OPACITY = 0.04;
 /**
@@ -173,10 +178,11 @@ export const createMapRegionLayer = (
     const { regions, selectedId, labelStyle } = latest;
     const level = getLevel();
     const isChip = labelStyle === 'chip';
-    // 월세 라벨은 데스크탑과 같은 단계부터 보이고, 이름만 두는 찜한 동네는 단계와 상관없이 보인다. 휴대폰은 그중 겹치지 않는 것만 남긴다.
+    // 휴대폰 이름표는 데스크탑 월세 라벨보다 한 단계 멀리서부터 보이고, 이름만 두는 찜한 동네는 단계와 상관없이 보인다.
+    // 휴대폰은 그중 겹치지 않는 것만 남긴다.
     const wantsChip = (region: MapRegion) =>
       region.name !== '' &&
-      ((region.rentLabel !== undefined && level <= RENT_LABEL_SHOW_LEVEL) ||
+      ((region.rentLabel !== undefined && level <= MOBILE_CHIP_SHOW_LEVEL) ||
         (region.showsName === true && !region.rentLabel));
     const visibleChips = isChip ? pickVisibleChips(regions.filter(wantsChip), selectedId, level) : null;
     // 나눠 그리는 중이면 이번 묶음에 넣을 동을 고른다. 같은 단계 안에서는 지금 화면 중심에 가까운 동부터 넣는다.
