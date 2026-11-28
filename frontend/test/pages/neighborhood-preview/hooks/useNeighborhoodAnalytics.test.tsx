@@ -90,3 +90,44 @@ it('백그라운드 경로 응답은 완료로 수집하지 않고 경로가 표
   rerender({ ...options, ready: true });
   expect(events('commute_route_viewed')).toHaveLength(1);
 });
+
+it('동 선택에 어떤 동인지와 통근 순위, 거래 건수, 추천 여부, 보기를 싣고 보기 전환은 따로 남긴다', () => {
+  const { result } = renderHook(useNeighborhoodAnalytics, { wrapper, initialProps: initial });
+  result.current.startSearch(conditions);
+  result.current.selectArea({
+    adminDongCode: '11230640',
+    rank: 1,
+    transactionCount: 42,
+    isRecommended: true,
+    viewMode: 'recommended',
+  });
+  result.current.changeViewMode('all', { recommendedCount: 15, resultCount: 296 });
+  result.current.selectArea({
+    adminDongCode: '41135550',
+    rank: null,
+    transactionCount: null,
+    isRecommended: false,
+    viewMode: 'all',
+  });
+  const [recommended, outside] = events('neighborhood_area_selected');
+  const searchId = events('neighborhood_search_submitted')[0][1]?.search_id;
+  expect(recommended[1]).toEqual(
+    expect.objectContaining({
+      search_id: searchId,
+      admin_dong_code: '11230640',
+      rank: 1,
+      transaction_count: 42,
+      is_recommended: true,
+      view_mode: 'recommended',
+    }),
+  );
+  expect(outside[1]).toEqual(
+    expect.objectContaining({ rank: null, transaction_count: null, is_recommended: false, view_mode: 'all' }),
+  );
+  expect(events('neighborhood_view_mode_changed')).toEqual([
+    [
+      'neighborhood_view_mode_changed',
+      expect.objectContaining({ search_id: searchId, view_mode: 'all', recommended_count: 15, result_count: 296 }),
+    ],
+  ]);
+});

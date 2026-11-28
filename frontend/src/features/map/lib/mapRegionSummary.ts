@@ -1,3 +1,4 @@
+import { formatTransactionCount } from '../api/commuteApi';
 import type { MapRegion } from '../model/MapCanvas';
 
 import * as styles from '../ui/map-canvas/MapRegionSummary.styles';
@@ -111,7 +112,8 @@ export const createRegionChipElement = (region: MapRegion, selected: boolean, on
 
 /**
  * 동 이름 아래에 통근 시간과 평균 월세를 붙인 가벼운 라벨. 동네마다 하나씩 둔다.
- * 월세 시세가 없는 동은 `월세 정보 없음`을 적고, 거래가 적은 동은 글자 없이 회색으로만 흐리게 한다.
+ * 월세 시세가 없는 동은 `월세 정보 없음`을 적고, 시세가 있는 동은 그 아래에 `거래 N건`을 작게 적는다.
+ * 거래가 적은 동은 회색으로 흐리게 한다.
  */
 export const createRegionRentLabelElement = (region: MapRegion, selected: boolean, onSelect: () => void) => {
   const rent = region.rentLabel;
@@ -136,6 +138,12 @@ export const createRegionRentLabelElement = (region: MapRegion, selected: boolea
     line.append(price);
     // 자료가 적은 동은 글자 없이 회색(data-sparse)으로만 구분한다.
     button.append(line);
+    // 시세를 낸 거래 건수를 월세 아래 작게 적어, 몇 건으로 낸 시세인지 지도에서 바로 보이게 한다.
+    if (rent.price) {
+      const count = document.createElement('small');
+      count.textContent = `거래 ${formatTransactionCount(rent.count)}`;
+      button.append(count);
+    }
   }
   button.addEventListener('click', (event) => {
     event.stopPropagation();

@@ -137,6 +137,12 @@ export const rentLabel = css`
     color: #444a55;
   }
 
+  & > small {
+    font-size: 10px;
+    color: #6b7280;
+    white-space: nowrap;
+  }
+
   & b[data-empty='true'] {
     color: #868b94;
     font-weight: 500;
@@ -148,7 +154,8 @@ export const rentLabel = css`
   }
 
   /* 멀리 볼 때는 동 이름만 남긴다. 통근 시간과 월세는 읽기 도구 이름(aria-label)에 그대로 있다. */
-  &[data-compact='true'] > span {
+  &[data-compact='true'] > span,
+  &[data-compact='true'] > small {
     display: none;
   }
 

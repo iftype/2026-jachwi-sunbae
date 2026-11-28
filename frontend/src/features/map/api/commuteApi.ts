@@ -186,11 +186,14 @@ export const commuteAreaToRegion = (area: CommuteArea): MapRegion => ({
 // 수백 번 불러 분석 직후 긴 작업이 길어지므로 형식기 하나를 만들어 둔다.
 const manwonNumberFormat = new Intl.NumberFormat('ko-KR');
 
+/** 시세를 낸 거래 건수 문구. 예: `1,383건`. 동 카드와 데스크탑 이름표가 `거래` 뒤에 붙여 쓴다. */
+export const formatTransactionCount = (count: number) => `${manwonNumberFormat.format(count)}건`;
+
 /** 원 단위 금액을 만원 단위 문구로 바꾼다. */
 export const formatManwon = (krw: number) => `${manwonNumberFormat.format(Math.round(krw / 10000))}만원`;
 
 /**
- * 이 건수보다 적은 거래로 낸 시세는 지도 라벨에서 회색으로 흐리게 한다. 건수는 읽기 도구에만 알린다.
+ * 이 건수보다 적은 거래로 낸 시세는 지도 라벨에서 회색으로 흐리게 하고, 결과 지도의 추천 동에서 뺀다.
  * 서버는 5건 미만이면 시세를 비운다. 강남역 40분 결과 290개 동의 거래 건수는 중앙값 301건, 하위 10% 경계 31건이라
  * 5건이나 10건 기준으로는 거의 걸리지 않아(각 3%) 하위 10%쯤인 30건을 기준으로 한다.
  */
