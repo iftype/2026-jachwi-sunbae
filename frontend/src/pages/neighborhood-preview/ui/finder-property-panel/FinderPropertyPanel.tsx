@@ -68,6 +68,7 @@ const FinderPropertyPanel = ({
           property={property.summary}
           returnTo={NEIGHBORHOODS_PATH}
           onOpen={onOpenDetail}
+          showRoadview
           actions={<RecordCardMenu propertyId={property.propertyId} propertyName={property.name} onDone={onDeleted} />}
         />
       </section>

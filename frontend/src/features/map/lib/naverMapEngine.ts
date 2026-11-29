@@ -80,6 +80,49 @@ const loadNaverSdk = (clientId: string): Promise<void> => {
 };
 
 /**
+ * 로드뷰 서브모듈. `maps.js?submodules=panorama`가 부르는 파일과 같은 고정 주소다.
+ * 기본 SDK는 첫 화면부터 `gl`만 받고, 로드뷰는 매물 상세의 로드뷰 칸이 화면에 들어올 때만 따로 붙인다.
+ */
+const NAVER_PANORAMA_SCRIPT_URL = 'https://oapi.map.naver.com/openapi/v3/maps-panorama.js';
+let naverPanoramaPromise: Promise<void> | null = null;
+
+/** 기본 SDK를 불러온 뒤 로드뷰 서브모듈을 한 번만 붙인다. 실패하면 다음 호출에서 다시 받는다. */
+export const loadNaverPanorama = (clientId: string): Promise<void> => {
+  if (naverPanoramaPromise !== null) return naverPanoramaPromise;
+  naverPanoramaPromise = loadNaverSdk(clientId)
+    .then(() => {
+      if (naverMaps().Panorama !== undefined) return;
+      return new Promise<void>((resolve, reject) => {
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = NAVER_PANORAMA_SCRIPT_URL;
+        script.addEventListener(
+          'load',
+          () => {
+            if (naverMaps().Panorama === undefined) reject(new Error('Naver 로드뷰를 불러오지 못했습니다.'));
+            else resolve();
+          },
+          { once: true },
+        );
+        script.addEventListener(
+          'error',
+          () => {
+            script.remove();
+            reject(new Error('Naver 로드뷰를 불러오지 못했습니다.'));
+          },
+          { once: true },
+        );
+        document.head.append(script);
+      });
+    })
+    .catch((error: unknown) => {
+      naverPanoramaPromise = null;
+      throw error;
+    });
+  return naverPanoramaPromise;
+};
+
+/**
  * 지도를 그리기 전에 SDK 파일 받기만 먼저 시작한다. 실행은 지금처럼 지도가 붙을 때 `load`가 한다.
  * 일찍 실행하면 `maps-gl.js` 실행(느린 휴대폰에서 약 2초)이 매물 목록을 그리는 일과 메인 스레드를 다퉈 첫 화면이 늦어졌다.
  * 두 파일 모두 하루 캐시라 나중에 붙는 `<script>`가 받아 둔 응답을 쓴다. `maps-gl.js`는 `maps.js`가 부르는 고정 주소다.
