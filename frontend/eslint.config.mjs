@@ -11,6 +11,13 @@ const noEnum = {
   message: 'enum 대신 문자열 리터럴 유니온이나 as const 객체를 쓴다. (docs/typescript.md)',
 };
 
+// 지도를 코드로 옮길 때 줄였다가 옮기고 다시 확대하는 비행(morph, fitBounds 애니메이션)을 쓰지 않는다.
+// 모든 이동은 엔진의 moveView(가까우면 panTo, 멀면 바로)로 한다. (src/features/map/lib/mapViewMove.ts)
+const noMapFlight = {
+  selector: 'MemberExpression[property.name=/^(morph|fitBounds|panToBounds)$/]',
+  message: '지도 이동은 줄였다가 다시 확대하는 비행 대신 engine.moveView로 한 번에 옮긴다. (mapViewMove.ts)',
+};
+
 const effectAlternatives =
   '파생 값은 렌더 중에 계산하고, 사용자 동작은 이벤트 핸들러에서 처리하고, 서버 상태는 React Query를, 외부 구독은 useSyncExternalStore를, 시간 지연은 src/shared/lib/hooks의 공용 훅을 쓴다. 외부 SDK 연결처럼 effect가 꼭 필요하면 src/shared/lib/hooks에 이름 있는 훅으로 만든다.';
 
@@ -100,14 +107,14 @@ export default defineConfig(
       '@typescript-eslint/no-non-null-assertion': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/ban-ts-comment': 'error',
-      'no-restricted-syntax': ['error', noEnum],
+      'no-restricted-syntax': ['error', noEnum, noMapFlight],
     },
   },
   {
     files: productFiles,
     ignores: [...sharedHookFiles, ...storyFiles],
     rules: {
-      'no-restricted-syntax': ['error', noEnum, ...noDirectEffect],
+      'no-restricted-syntax': ['error', noEnum, noMapFlight, ...noDirectEffect],
     },
   },
   {
@@ -119,7 +126,7 @@ export default defineConfig(
     // 규칙을 넣기 전부터 있던 사용처다. 고친 파일은 eslint.legacy-effects.mjs에서 뺀다.
     files: legacyEffectFiles,
     rules: {
-      'no-restricted-syntax': ['error', noEnum],
+      'no-restricted-syntax': ['error', noEnum, noMapFlight],
     },
   },
   {
