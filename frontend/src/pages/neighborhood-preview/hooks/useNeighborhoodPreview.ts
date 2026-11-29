@@ -40,7 +40,7 @@ import {
   writeNeighborhoodSearch,
 } from '../model/neighborhoodSearchSession';
 import { PREVIEW_DESTINATION } from '../model/preview';
-import { type MapViewport, routeFocusView } from '../model/resultMapView';
+import { type MapViewport, RESULT_OVERVIEW_MAX_LEVEL, routeFocusView } from '../model/resultMapView';
 import useNeighborhoodAnalytics from './useNeighborhoodAnalytics';
 
 /** 첫 안내(배너, 칩)로 동네 찾기에 들어올 때 다가가는 확대 단계. 첫 화면 단계보다 두 단계 가깝다. */
@@ -284,7 +284,7 @@ const useNeighborhoodPreview = () => {
   };
   /**
    * 내 기록의 동네 찾기 첫 안내(배너, 칩)로 들어올 때만 쓰는 예외. 그 밖에서는 지도 확대 단계를 바꾸지 않는다.
-   * 첫 안내 말풍선 자리로 옮기고 `FIRST_TIP_FOCUS_LEVEL`까지 확대한다. 이미 더 가까이 보고 있으면 단계는 그대로 둔다.
+   * 지도 가운데로 옮기고 `FIRST_TIP_FOCUS_LEVEL`까지 확대한다. 이미 더 가까이 보고 있으면 단계는 그대로 둔다.
    */
   const focusFirstTip = (point: { latitude: number; longitude: number }) =>
     moveMapView({
@@ -614,6 +614,25 @@ const useNeighborhoodPreview = () => {
     /** 주소 검색 결과처럼 고른 자리로 지도를 옮긴다. 조건을 고르는 중이든 결과를 보는 중이든 같은 자리로 가고, 확대 단계는 그대로 둔다. */
     moveMapTo: centerOnPoint,
     focusFirstTip,
+    /**
+     * 출퇴근 장소와 결과 동네가 모두 가려지지 않은 지도 칸에 들어오게 넓혀 한 번에 옮긴다. 사용 가이드 튜토리얼의 결과 단계에서만 부른다.
+     * 평소 결과 지도는 보던 시점을 그대로 두므로 이 함수를 쓰지 않는다.
+     */
+    showResultOverview: () => {
+      if (!sortedAreas.length) return;
+      const points = [destination, ...sortedAreas.map((area) => area.center)];
+      const viewport = readMapViewport();
+      const overview = routeFocusView(points, [], viewport, RESULT_OVERVIEW_MAX_LEVEL);
+      // 결과가 이름표가 읽히는 가장 먼 단계에도 다 들어오지 않으면, 가운데가 빈 곳이 되지 않게 출퇴근 장소를 가운데에 두고 그 단계로 본다.
+      moveMapView(
+        overview.level < RESULT_OVERVIEW_MAX_LEVEL
+          ? overview
+          : {
+              ...routeFocusView([destination], [], viewport, RESULT_OVERVIEW_MAX_LEVEL),
+              level: RESULT_OVERVIEW_MAX_LEVEL,
+            },
+      );
+    },
     /** 점들이 가려지지 않은 지도 칸에 모두 들어오게 옮긴다(`My`를 켰을 때 내 매물 전체). 한 점이면 동네를 볼 때의 가까운 단계로 둔다. */
     fitPoints: (points: { latitude: number; longitude: number }[]) => {
       if (!points.length) return;

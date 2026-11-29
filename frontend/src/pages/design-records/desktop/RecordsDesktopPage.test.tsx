@@ -19,8 +19,8 @@ vi.mock('../ui/record-address-search/RecordAddressSearch', () => ({ default: () 
 vi.mock('../ui/record-districts/RecordDistricts', () => ({ default: () => null }));
 vi.mock('../ui/record-notice/RecordNotice', () => ({ default: () => null }));
 vi.mock('../ui/record-list/RecordList', () => ({
-  default: ({ onOpen }: { onOpen: (id: string) => void }) => (
-    <button type="button" onClick={() => onOpen('2')}>
+  default: ({ onOpen, showsSelectedRoadview }: { onOpen: (id: string) => void; showsSelectedRoadview?: boolean }) => (
+    <button type="button" data-roadview={showsSelectedRoadview ? 'true' : undefined} onClick={() => onOpen('2')}>
       목록 카드
     </button>
   ),
@@ -94,5 +94,12 @@ describe('RecordsDesktopPage 상세 패널 접힘', () => {
     act(() => screen.getByRole('button', { name: '다음 매물' }).click());
     expect(isDetailCollapsed()).toBe(false);
     expect(showRecordOnMap).toHaveBeenCalledWith('3');
+  });
+
+  it('상세 칸이 펼쳐 있으면 고른 목록 카드에 로드뷰를 덮지 않고, 접으면 덮는다', () => {
+    renderPage();
+    expect(screen.getByRole('button', { name: '목록 카드' })).not.toHaveAttribute('data-roadview');
+    act(() => setDetailCollapsed(true));
+    expect(screen.getByRole('button', { name: '목록 카드' })).toHaveAttribute('data-roadview', 'true');
   });
 });

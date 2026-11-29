@@ -66,6 +66,14 @@ export const test = base.extend<IphoneFixtures>({
       );
     }
     await context.route(ANALYTICS_URL, (route) => route.abort());
+    // 처음 온 사람에게 한 번 저절로 뜨는 사용 가이드 튜토리얼은 경로마다 따로 보지 않는다. 이미 본 것으로 둔다.
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem('jachwi.tutorial-auto-seen', 'true');
+      } catch {
+        // 저장소를 못 쓰면 튜토리얼도 저절로 뜨지 않는다.
+      }
+    });
     if (MAP_SDK_MODE === 'stub') {
       await context.route(MAP_SDK_URL, async (route) => {
         const { status, body, contentType } = await fetchStub(route.request().url());
@@ -141,14 +149,6 @@ const reportProblems = async (
       '우리 출처의 콘솔 오류와 실패한 요청은 0이어야 한다',
     )
     .toEqual([]);
-};
-
-/** 첫 방문 안내 말풍선의 `확인`을 누른다. 안내가 없으면 그냥 지나간다. */
-export const dismissGuide = async (page: Page) => {
-  await page
-    .getByRole('button', { name: '확인', exact: true })
-    .click({ timeout: 8_000 })
-    .catch(() => undefined);
 };
 
 /**

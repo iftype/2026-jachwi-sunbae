@@ -6,7 +6,6 @@ import { formatTransactionCount } from '@/features/map/api/commuteApi';
 import { useAdminDongBookmarks } from '@/features/map/api/useAdminDongBookmarks';
 import { useBookmarkedRegionRents } from '@/features/map/api/useBookmarkedRegionRents';
 import { BOOKMARK_LABEL_HALF_HEIGHT, useBookmarkedRegions } from '@/features/map/api/useBookmarkedRegions';
-import useMapTip from '@/features/map/hooks/useMapTip';
 import useViewportFacilityLayer from '@/features/map/hooks/useViewportFacilityLayer';
 import { bookmarkRentCardRows, rentOf, withRentCaptions } from '@/features/map/lib/bookmarkedRegionRent';
 import {
@@ -37,7 +36,6 @@ import {
   parseFinderPropertyId,
 } from '../model/finderPropertyUrl';
 import { isFirstPromptEntry } from '../model/firstPromptEntry';
-import { NEIGHBORHOOD_TAP_TIP_KEY } from '../model/mapTapTipKey';
 import type { MyPropertyRow } from '../model/myProperty';
 import { regionCardCode } from '../model/regionCardCode';
 import useNeighborhoodPlaces, { MY_PROPERTY_PREFIX, type NeighborhoodPlace } from './useNeighborhoodPlaces';
@@ -358,30 +356,16 @@ const useNeighborhoodMapView = (
     ],
     [preview.mapCandidate, preview.hasChosenMapPoint, preview.hasSubmittedSearch, preview.destination],
   );
-  // 위치를 고르기 전, 지도 가운데 좌표에 붙는 첫 안내. 위치를 고르거나 검색을 시작하면 잠시 숨기고, 선택 모드에서는 안내 띠가 같은 말을 한다.
-  const tip = useMapTip({
-    storageKey: NEIGHBORHOOD_TAP_TIP_KEY,
-    message: '지도를 눌러 출퇴근 장소를 골라요',
-    point: preview.selectionCenter,
-    offsetPx: isDesktop ? undefined : { x: 0, y: -64 },
-    level: preview.selectionLevel,
-    enabled:
-      preview.isSelectingOnMap &&
-      !preview.isMapSelectionEnabled &&
-      !preview.hasChosenMapPoint &&
-      !preview.query.trim() &&
-      preview.addressResults.length === 0,
-  });
-  // 내 기록의 첫 안내(배너, 칩)로 들어왔을 때만 한 번, 첫 안내 말풍선 자리로 지도를 옮기고 확대한다.
+  // 내 기록의 첫 안내(배너, 칩)로 들어왔을 때만 한 번, 지도 가운데로 옮기고 확대한다.
   // 선택 모드 진입이나 다른 입구(모드 버튼, 마이 바로가기, 주소 직접 입력)는 이 길을 타지 않아 보던 지도를 그대로 둔다.
   // 공용 지도는 모드를 바꿀 때 내 기록의 가운데를 붙잡아 두므로, 일부러 옮기는 이때만 놓아 준다.
   const mapHost = useMapCanvasHost();
   const fromFirstPrompt = isFirstPromptEntry(location.state);
-  // 들어온 순간 한 번만 옮긴다. 말풍선이나 지도 시점이 바뀌어도 다시 부르지 않도록 최신 값은 ref로 읽는다.
+  // 들어온 순간 한 번만 옮긴다. 지도 시점이 바뀌어도 다시 부르지 않도록 최신 값은 ref로 읽는다.
   const focusFirstTip = useRef(() => undefined);
   focusFirstTip.current = () => {
     mapHost?.releaseHeldView();
-    preview.focusFirstTip(tip ?? preview.selectionCenter);
+    preview.focusFirstTip(preview.selectionCenter);
   };
   useEffect(() => {
     if (!fromFirstPrompt) return;
@@ -510,7 +494,6 @@ const useNeighborhoodMapView = (
         markers: [...candidateMarkers, ...searchPinMarker, ...groupedMyMarkers],
         // 출퇴근 장소를 다시 고르는 동안에는 이전 결과의 동 영역을 지운다. 새로 찾아야 다시 그려지고, 이전 결과 보기로 돌아오면 그대로 복원된다.
         regions: NO_REGIONS,
-        tip,
         // 분석 중이거나 실패 화면이 지도를 덮고 있을 때는 위치 찍기를 끈다.
         onSelectLocation: preview.isSelectingOnMap ? tapMap : undefined,
         onSelectRegion: preview.isSelectingOnMap

@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 위치 선택(/map/select-location): 위치(좌표)가 없는 매물의 주소 칸에서 `지도에서 고르기`를 누르면 열린다.
 // 목 매물은 모두 좌표가 있어, 이 경로만 매물 11(망원동 투룸)의 상세 응답에서 좌표를 비운다(예전에 주소만 저장된 기록과 같은 모양).
@@ -15,7 +15,6 @@ test('위치 선택: 좌표 없는 매물의 위치를 지도 화면에서 고�
   });
 
   await page.goto('/properties/11');
-  await dismissGuide(page);
   await page.getByRole('button', { name: /^주소 .*, 수정$/ }).click();
   await page.getByRole('button', { name: '지도에서 고르기' }).click();
 

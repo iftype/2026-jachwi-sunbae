@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 방 비교(데스크탑): 왼쪽 `화면 이동`의 `방 비교`로 /compare 에 들어가 매물 둘을 고르고 비교 PDF를 받는다.
 // 데스크탑은 매물을 고르면 옆에 그 매물 미리 보기를 열고 상세를 불러온다. 다음 매물을 고르면 앞 미리 보기 요청을 취소하는데,
@@ -6,7 +6,6 @@ import { dismissGuide, expect, test } from '../../src/iphone';
 test.use({ expectedProblems: /^requestfailed net::ERR_ABORTED http:\/\/localhost:\d+\/api\/properties\/\d+$/ });
 test('방 비교: 매물 둘을 골라 비교 PDF를 받는다', async ({ page, shot }) => {
   await page.goto('/');
-  await dismissGuide(page);
   await page.getByRole('navigation', { name: '화면 이동' }).getByRole('button', { name: '방 비교' }).click();
 
   await expect(page).toHaveURL(/\/compare$/);

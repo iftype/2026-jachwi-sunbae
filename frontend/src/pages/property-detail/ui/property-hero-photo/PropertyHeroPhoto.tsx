@@ -14,7 +14,7 @@ type PropertyHeroPhotoProps = {
   propertyId: number;
   propertyName: string;
   photos: PropertyPhotoPreview[];
-  /** 매물 자리. 사진이 없으면 이 자리의 로드뷰를 기본 이미지 위에 띄운다. 로드뷰가 없으면 기본 이미지가 그대로 보인다. */
+  /** 매물 자리. 사진이 있든 없든 이 자리의 로드뷰를 대표 사진(없으면 기본 이미지) 위에 띄운다. 로드뷰가 없거나 실패하면 아래 사진이나 기본 이미지가 그대로 보인다. */
   location?: { latitude: number; longitude: number } | null;
   backTo: string;
   backState?: unknown;
@@ -32,39 +32,40 @@ const PropertyHeroPhoto = ({
   showBackButton = true,
   onOpen,
 }: PropertyHeroPhotoProps) => {
-  // 사진 없는 매물에 로드뷰가 뜨면 대표 영역을 키워 둘러볼 만큼 보이게 한다. 사진과 기본 이미지는 지금 높이 그대로다.
-  const hasRoadview = useRoadviewSight() !== null && photos.length === 0;
+  // 로드뷰가 뜨면 대표 영역을 키워 둘러볼 만큼 보이게 한다. 로드뷰가 없으면 사진과 기본 이미지는 지금 높이 그대로다.
+  const hasRoadview = useRoadviewSight() !== null;
   return (
     <section className={styles.section} aria-label="대표 사진" data-roadview={hasRoadview ? 'true' : undefined}>
-      {photos.length > 0 ? (
-        <button
-          type="button"
-          className={styles.button}
-          aria-label={`${propertyName} 대표 사진 크게 보기`}
-          onClick={onOpen}
-        >
-          <AuthenticatedPhoto
-            propertyId={propertyId}
-            photoId={photos[0].photoId}
-            contentUrl={photos[0].contentUrl}
-            alt={`${propertyName} 대표 사진`}
-            className={styles.photo}
-          />
-        </button>
-      ) : (
-        // 사진이 없으면 매물 자리의 로드뷰를 보인다. 로드뷰가 없거나 불러오는 동안은 기본 이미지가 보인다. 사진 추가 버튼은 일단 두지 않는다.
-        <div className={`${styles.button} ${styles.emptyButton}`}>
-          <PropertyPlaceholderPhoto className={styles.photo} alt="기본 매물 이미지" />
-          {location !== null && (
-            // 다른 매물로 넘기면(같은 자리라도) 새로 붙여 처음 촬영 지점과 매물 쪽 시야에서 다시 시작한다.
-            <PropertyRoadview
-              key={`${propertyId}:${location.latitude},${location.longitude}`}
-              latitude={location.latitude}
-              longitude={location.longitude}
+      {/* 대표 영역은 사진이 있어도 매물 자리의 로드뷰를 먼저 보인다. 로드뷰를 찾는 동안, 없는 자리, 불러오지 못했을 때는 아래 대표 사진이나
+          기본 이미지가 그대로 보인다. 사진은 아래 사진 영역에서 그대로 볼 수 있다. 사진 추가 버튼은 일단 두지 않는다. */}
+      <div className={`${styles.button} ${styles.frame}`}>
+        {photos.length > 0 ? (
+          <button
+            type="button"
+            className={styles.photoButton}
+            aria-label={`${propertyName} 대표 사진 크게 보기`}
+            onClick={onOpen}
+          >
+            <AuthenticatedPhoto
+              propertyId={propertyId}
+              photoId={photos[0].photoId}
+              contentUrl={photos[0].contentUrl}
+              alt={`${propertyName} 대표 사진`}
+              className={styles.photo}
             />
-          )}
-        </div>
-      )}
+          </button>
+        ) : (
+          <PropertyPlaceholderPhoto className={styles.photo} alt="기본 매물 이미지" />
+        )}
+        {location !== null && (
+          // 다른 매물로 넘기면(같은 자리라도) 새로 붙여 처음 촬영 지점과 매물 쪽 시야에서 다시 시작한다.
+          <PropertyRoadview
+            key={`${propertyId}:${location.latitude},${location.longitude}`}
+            latitude={location.latitude}
+            longitude={location.longitude}
+          />
+        )}
+      </div>
       {showBackButton && (
         <Link className={styles.backButton} to={backTo} state={backState} aria-label={propertyBackLabel(backTo)}>
           <Icon name="chevron-left" size={24} />
@@ -110,9 +111,21 @@ const styles = {
     }
   `,
 
-  emptyButton: css`
-    label: PropertyHeroPhoto-emptyButton;
+  frame: css`
+    label: PropertyHeroPhoto-frame;
     position: relative;
+    cursor: default;
+  `,
+
+  photoButton: css`
+    label: PropertyHeroPhoto-photoButton;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
   `,
 
   addLabel: css`

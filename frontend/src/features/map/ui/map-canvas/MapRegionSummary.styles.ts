@@ -225,16 +225,20 @@ export const recommendedBadge = css`
   vertical-align: 1px;
 `;
 
-/** 휴대폰 지도의 동 이름표. `동 이름 통근 시간` 한 줄짜리 작은 알약으로 두고, 월세는 동네 시트에서 본다. */
+/**
+ * 휴대폰 지도의 동 이름표. `동 이름 통근 시간` 한 줄짜리 알약으로 두고, 월세는 동네 시트에서 본다.
+ * 이름표가 보이기 시작하는 먼 단계(0.8배)에서도 지도 시설 이름보다 크게 읽히도록 글자 15px(실제 약 12px)로 둔다.
+ * 크기를 바꾸면 겹침 계산(`mapRegionChips`의 `CHAR_WIDTH`, `CHIP_PADDING`, `CHIP_HEIGHT`)도 함께 맞춘다.
+ */
 export const chip = css`
   label: MapRegionSummary-chip;
   scale: var(--map-region-scale, 1);
   transform-origin: center;
   display: inline-flex;
   align-items: baseline;
-  gap: 3px;
+  gap: 4px;
   width: max-content;
-  padding: 2px 7px;
+  padding: 3px 10px;
   border: 1px solid rgb(0 0 0 / 14%);
   border-radius: 999px;
   background: rgb(255 255 255 / 94%);
@@ -242,17 +246,24 @@ export const chip = css`
   color: #222;
   cursor: pointer;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 15px;
   line-height: 1.3;
   white-space: nowrap;
 
   & > strong {
-    font-weight: 700;
+    font-weight: 800;
   }
 
   & > b {
     color: #3f6fc4;
-    font-weight: 700;
+    font-weight: 800;
+  }
+
+  /* 휴대폰 이름표의 추천 배지는 이름 글자에 맞춰 키운다. 데스크탑 월세 라벨의 배지는 그대로다. */
+  & > strong > em {
+    margin-right: 4px;
+    padding: 1px 4px;
+    font-size: 11px;
   }
 
   &[data-filtered-out='true'] {

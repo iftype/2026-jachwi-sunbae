@@ -300,17 +300,30 @@ it('사진이 없는 매물만 대표 이미지 자리에 로드뷰를 덮고, �
   expect(hero).toHaveAttribute('data-roadview', 'true');
 });
 
-it('사진이 있는 매물은 대표 사진을 그대로 보이고 로드뷰를 받지 않는다', () => {
-  renderHero([
-    {
-      photoId: 1,
-      contentUrl: '/api/properties/12/photos/1/content',
-      thumbnailUrl: '/api/properties/12/photos/1/thumbnail',
-      createdAt: '2026-10-20T14:31:00',
-    },
-  ]);
-  reveal();
+const withPhoto: PropertyPhotoPreview[] = [
+  {
+    photoId: 1,
+    contentUrl: '/api/properties/12/photos/1/content',
+    thumbnailUrl: '/api/properties/12/photos/1/thumbnail',
+    createdAt: '2026-10-20T14:31:00',
+  },
+];
+
+it('사진이 있는 매물도 대표 영역에 로드뷰를 띄우고, 찾기 전까지는 대표 사진이 보인다', async () => {
+  renderHero(withPhoto);
   expect(screen.getByRole('button', { name: '삼성동 원룸 대표 사진 크게 보기' })).toBeInTheDocument();
+  reveal();
+  await waitFor(() => expect(sdk.mountNaverRoadview).toHaveBeenCalled());
+  act(() => report(ready));
+  expect(layer()).toHaveAttribute('data-ready', 'true');
+  expect(screen.getByRole('status', { name: '상세 작은 지도' })).not.toHaveTextContent('없음');
+});
+
+it('사진이 있는 매물에서 로드뷰가 없는 자리면 대표 사진을 그대로 보인다', async () => {
+  renderHero(withPhoto);
+  reveal();
+  await waitFor(() => expect(sdk.mountNaverRoadview).toHaveBeenCalled());
+  act(() => report({ status: 'none' }));
   expect(layer()).toBeNull();
-  expect(sdk.loadNaverPanorama).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '삼성동 원룸 대표 사진 크게 보기' })).toBeInTheDocument();
 });

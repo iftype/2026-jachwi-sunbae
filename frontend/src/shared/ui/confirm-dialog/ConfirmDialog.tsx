@@ -1,6 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useId, useRef } from 'react';
 
+import { focusElement } from '@/shared/lib/focus/focusElement';
+
 import { Button } from '../button/Button';
 
 import * as styles from './ConfirmDialog.styles';
@@ -46,13 +48,13 @@ const ConfirmDialog = ({
 
     if (isOpen && !dialog.open) {
       dialog.showModal();
-      cancelButtonRef.current?.focus();
+      focusElement(cancelButtonRef.current);
       return;
     }
 
     if (!isOpen && dialog.open) {
       dialog.close();
-      returnFocusRef.current?.focus();
+      focusElement(returnFocusRef.current);
       onAfterClose?.();
     }
   }, [isOpen, onAfterClose, returnFocusRef]);

@@ -1,5 +1,6 @@
 import { FACILITY_MARKER_LEVEL, facilityMarkersVisible } from '@/features/map/lib/mapFacilityVisibility';
 import type { MapCoordinate } from '@/features/map/lib/mapLocation';
+import { REGION_LABEL_SHOW_LEVEL } from '@/features/map/lib/mapRegionLayer';
 
 /** 확대하거나 축소하는 방향과 관계없이 같은 단계에서 시설 마커를 표시한다. 작은 값일수록 가까운 지도다. */
 export const PLACES_SHOW_LEVEL = FACILITY_MARKER_LEVEL;
@@ -21,6 +22,11 @@ const METERS_PER_PIXEL_AT_LEVEL_ZERO = 156_543.03 / 2 ** 21;
 const METERS_PER_LATITUDE = 111_320;
 /** 동네를 고르지 않은 결과 지도의 확대 단계. 결과 동네 전체가 보이도록 멀리 둔다. */
 export const RESULT_OVERVIEW_LEVEL = 10;
+/**
+ * 튜토리얼이 결과 동네를 한눈에 보일 때 가장 멀리 두는 단계. 동 이름표가 보이는 가장 먼 단계(`REGION_LABEL_SHOW_LEVEL`)보다
+ * 멀리 가면 이름표가 사라지므로 그 단계까지만 넓힌다.
+ */
+export const RESULT_OVERVIEW_MAX_LEVEL = REGION_LABEL_SHOW_LEVEL;
 
 /** Web Mercator의 픽셀 간격을 사용해 결과가 지도 중앙보다 48px 위에 보이게 한다. */
 export const resultMapCenter = (point: MapCoordinate, level: number): MapCoordinate => {
