@@ -17,7 +17,9 @@ vi.mock('@/features/map/ui/map-canvas/MapCanvas', () => ({
   default: ({ markers }: MapCanvasProps) => (
     <ul aria-label="주변 지도 마커">
       {markers?.map((marker) => (
-        <li key={marker.id}>{marker.label}</li>
+        <li key={marker.id} data-tone={marker.tone} data-amount={marker.summary?.amount} data-photo={marker.photo}>
+          {marker.label}
+        </li>
       ))}
     </ul>
   ),
@@ -120,4 +122,23 @@ it('범례에서 시설을 누르면 그 시설 점만 남기고, 다시 누르�
   await user.click(screen.getByRole('button', { name: '초기화' }));
   expect(markers()).toHaveLength(5);
   expect(screen.queryByRole('button', { name: '초기화' })).not.toBeInTheDocument();
+});
+
+it('매물 자리는 다른 지도와 같은 사진 카드 마커(월세와 사진)로 두고, 누를 수 없게 둔다', async () => {
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PublicConfigProvider config={{ apiBaseUrl: 'http://localhost:8080' }}>
+        <PropertyNearbyPreview
+          propertyId={10}
+          {...CENTER}
+          marker={{ name: '신림 원룸', monthlyRentAmount: 550_000, photo: null }}
+        />
+      </PublicConfigProvider>
+    </QueryClientProvider>,
+  );
+  const pin = await screen.findByText('신림 원룸');
+  // 예전 파란 물방울 핀(tone: selected, image)이 아니라 내 기록 지도의 매물 마커와 같은 property 사진 카드다.
+  expect(pin).toHaveAttribute('data-tone', 'property');
+  expect(pin).toHaveAttribute('data-amount', '55만');
+  expect(pin.getAttribute('data-photo')).toBeTruthy();
 });

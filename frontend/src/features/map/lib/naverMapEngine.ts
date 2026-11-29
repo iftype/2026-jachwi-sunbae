@@ -2,7 +2,7 @@ import type { MapBounds, MapMarker } from '../model/Map';
 import { clampToSouthKorea, SOUTH_KOREA_BOUNDS } from './mapLocation';
 import { markerAnchorTransform } from './mapMarkerPresentation';
 import { MAP_TIMING, markMapTiming } from './mapTiming';
-import { NEAR_MOVE_MS, planViewFlight, viewFlightDuration } from './mapViewFlight';
+import { NEAR_MOVE_MS, planDirectMove } from './mapViewMove';
 const clamp = (value: number, min: number, max: number): number => Math.min(Math.max(value, min), max);
 const NAVER_ZOOM_BASE = 20;
 const MIN_NAVER_ZOOM = 6;
@@ -80,6 +80,49 @@ const loadNaverSdk = (clientId: string): Promise<void> => {
 };
 
 /**
+ * 로드뷰 서브모듈. `maps.js?submodules=panorama`가 부르는 파일과 같은 고정 주소다.
+ * 기본 SDK는 첫 화면부터 `gl`만 받고, 로드뷰는 매물 상세의 로드뷰 칸이 화면에 들어올 때만 따로 붙인다.
+ */
+const NAVER_PANORAMA_SCRIPT_URL = 'https://oapi.map.naver.com/openapi/v3/maps-panorama.js';
+let naverPanoramaPromise: Promise<void> | null = null;
+
+/** 기본 SDK를 불러온 뒤 로드뷰 서브모듈을 한 번만 붙인다. 실패하면 다음 호출에서 다시 받는다. */
+export const loadNaverPanorama = (clientId: string): Promise<void> => {
+  if (naverPanoramaPromise !== null) return naverPanoramaPromise;
+  naverPanoramaPromise = loadNaverSdk(clientId)
+    .then(() => {
+      if (naverMaps().Panorama !== undefined) return;
+      return new Promise<void>((resolve, reject) => {
+        const script = document.createElement('script');
+        script.async = true;
+        script.src = NAVER_PANORAMA_SCRIPT_URL;
+        script.addEventListener(
+          'load',
+          () => {
+            if (naverMaps().Panorama === undefined) reject(new Error('Naver 로드뷰를 불러오지 못했습니다.'));
+            else resolve();
+          },
+          { once: true },
+        );
+        script.addEventListener(
+          'error',
+          () => {
+            script.remove();
+            reject(new Error('Naver 로드뷰를 불러오지 못했습니다.'));
+          },
+          { once: true },
+        );
+        document.head.append(script);
+      });
+    })
+    .catch((error: unknown) => {
+      naverPanoramaPromise = null;
+      throw error;
+    });
+  return naverPanoramaPromise;
+};
+
+/**
  * 지도를 그리기 전에 SDK 파일 받기만 먼저 시작한다. 실행은 지금처럼 지도가 붙을 때 `load`가 한다.
  * 일찍 실행하면 `maps-gl.js` 실행(느린 휴대폰에서 약 2초)이 매물 목록을 그리는 일과 메인 스레드를 다퉈 첫 화면이 늦어졌다.
  * 두 파일 모두 하루 캐시라 나중에 붙는 `<script>`가 받아 둔 응답을 쓴다. `maps-gl.js`는 `maps.js`가 부르는 고정 주소다.
@@ -100,67 +143,28 @@ export const preloadNaverSdk = (clientId: string): void => {
   }
 };
 
-/** 지도마다 진행 중인 여러 단계 이동을 멈추는 함수. 새로 옮기거나 손으로 끌면 남은 단계를 버린다. */
-const viewFlights = new WeakMap<NaverMap, () => void>();
-const stopViewFlight = (map: NaverMap) => {
-  viewFlights.get(map)?.();
-  viewFlights.delete(map);
-};
-
 const screenDistance = (from: NaverPoint, to: NaverPoint) => Math.hypot(to.x - from.x, to.y - from.y);
 
 /**
- * 공개 API(`morph`, `getProjection().fromCoordToOffset`, `getSize`)만으로 시점을 옮긴다. 먼 곳은 줄였다가 옮기고 다시 확대한다
- * (`planViewFlight`).
+ * 그 자리로 한 번에 옮긴다(`planDirectMove`). 확대 단계가 같고 가까우면 `panTo`로 짧게 미끄러지고, 멀거나 단계가 바뀌면
+ * 단계를 먼저 맞춘 뒤 바로 옮긴다. 줄였다가 옮기고 다시 확대하는 비행은 하지 않는다. 걸리는 시간(ms)을 돌려준다(바로 옮기면 0).
  */
-const flyView = (map: NaverMap, center: NaverLatLng, zoom: number): number => {
-  const morph = map.morph;
-  if (morph === undefined) return 0;
+const moveViewDirectly = (map: NaverMap, center: NaverLatLng, zoom: number): number => {
   const projection = map.getProjection?.();
   const size = map.getSize?.();
-  // 거리나 지도 칸 크기를 모르면 예전처럼 한 번에 옮긴다.
-  const steps =
+  const sameZoom = map.getZoom() === zoom;
+  const distancePx =
     projection?.fromCoordToOffset === undefined || size === undefined
-      ? [{ center, zoom, duration: NEAR_MOVE_MS }]
-      : planViewFlight({
-          from: map.getCenter(),
-          fromZoom: map.getZoom(),
-          to: center,
-          toZoom: zoom,
-          distancePx: screenDistance(
-            projection.fromCoordToOffset(map.getCenter()),
-            projection.fromCoordToOffset(center),
-          ),
-          viewport: size,
-          minZoom: MIN_NAVER_ZOOM,
-        });
-  const [first, ...rest] = steps;
-  if (first === undefined) return 0;
-  morph.call(map, first.center, first.zoom, { duration: first.duration, easing: 'easeOutCubic' });
-  if (rest.length === 0) return first.duration;
-  const timers: number[] = [];
-  const events = window.naver?.maps.Event;
-  // 손으로 끌거나 두 손가락으로 줄이면 그 자리를 따르고 남은 단계는 하지 않는다.
-  const interrupts = ['dragstart', 'pinchstart'].map((name) =>
-    events?.addListener(map, name, () => stopViewFlight(map)),
-  );
-  let elapsed = first.duration;
-  rest.forEach((step, index) => {
-    timers.push(
-      window.setTimeout(() => {
-        morph.call(map, step.center, step.zoom, { duration: step.duration, easing: 'easeOutCubic' });
-        if (index === rest.length - 1) stopViewFlight(map);
-      }, elapsed),
-    );
-    elapsed += step.duration;
-  });
-  viewFlights.set(map, () => {
-    timers.forEach((timer) => window.clearTimeout(timer));
-    interrupts.forEach((listener) => {
-      if (listener !== undefined) events?.removeListener(listener);
-    });
-  });
-  return viewFlightDuration(steps);
+      ? Number.POSITIVE_INFINITY
+      : screenDistance(projection.fromCoordToOffset(map.getCenter()), projection.fromCoordToOffset(center));
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  if (!reducedMotion && planDirectMove({ distancePx, viewport: size ?? { width: 0, height: 0 }, sameZoom }) === 'pan') {
+    map.panTo(center, { duration: NEAR_MOVE_MS, easing: 'easeOutCubic' });
+    return NEAR_MOVE_MS;
+  }
+  if (!sameZoom) map.setZoom(zoom);
+  map.setCenter(center);
+  return 0;
 };
 
 export type LiveEngine = {
@@ -173,8 +177,7 @@ export type LiveEngine = {
   getBounds: (map: LiveMap) => MapBounds;
   setCenter: (map: LiveMap, center: LiveLatLng) => void;
   setZoom: (map: LiveMap, level: number) => void;
-  /** 시점을 애니메이션으로 옮긴다. 다 옮기기까지 걸리는 시간(ms)을 돌려준다. 바로 옮겼으면 0이다. */
-  animateView: (map: LiveMap, center: LiveLatLng, level: number) => number;
+  moveView: (map: LiveMap, center: LiveLatLng, level: number) => number;
   /** 지도가 알고 있는 자기 크기(px). 칸 크기와 다르면 `relayout`으로 맞춘다. */
   getSize: (map: LiveMap) => { width: number; height: number };
   relayout: (map: LiveMap) => void;
@@ -232,16 +235,7 @@ export const naverEngine = (clientId: string, customStyleId?: string): LiveEngin
   },
   setCenter: (map, center) => (map as NaverMap).setCenter(center as NaverLatLng),
   setZoom: (map, level) => (map as NaverMap).setZoom(toNaverZoom(level)),
-  animateView: (map, center, level) => {
-    stopViewFlight(map);
-    const zoom = toNaverZoom(level);
-    if (!map.morph || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      map.setCenter(center);
-      map.setZoom(zoom);
-      return 0;
-    }
-    return flyView(map, center, zoom);
-  },
+  moveView: (map, center, level) => moveViewDirectly(map, center, toNaverZoom(level)),
   getSize: (map) => {
     const size = map.getSize();
     return { width: size.width, height: size.height };
@@ -257,10 +251,7 @@ export const naverEngine = (clientId: string, customStyleId?: string): LiveEngin
   },
   // 공개 idle은 GL 준비보다 먼저 온다. 내부 플래그는 이름이 바뀔 수 있어 호출하는 쪽이 시간 제한을 둔다.
   isRenderReady: (map) => !customStyleId || map._glReady === true,
-  destroy: (map) => {
-    stopViewFlight(map);
-    map.destroy();
-  },
+  destroy: (map) => map.destroy(),
   addListener: (map, event, callback) =>
     naverMaps().Event.addListener(map, event, (value) => callback(value?.coord?.lat(), value?.coord?.lng())),
   removeListener: (listener) => {

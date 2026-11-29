@@ -1,6 +1,7 @@
 import { css } from '@emotion/css';
 import type { ReactNode } from 'react';
 
+import useRoadviewSight from '@/features/map/hooks/useRoadviewSight';
 import { DESKTOP_MAP_CONTROLS_RIGHT, DESKTOP_MAP_LOCATE_BOTTOM } from '@/features/map/lib/mapControlsLayout';
 import MapCanvas from '@/features/map/ui/map-canvas/MapCanvas';
 import MapZoomControl from '@/features/map/ui/map-zoom-control/MapZoomControl';
@@ -27,30 +28,39 @@ type Props = {
  * 빈 곳을 찍으면 그 자리 말풍선에서 메모를 남기거나 매물을 등록한다. 메모는 지도 위 카드에서 보고,
  * 겹쳐 묶인 매물은 리스트에 이미 모두 보여 따로 늘어놓지 않고 누르면 갈라져 보일 때까지 다가간다.
  */
-const RecordsDesktopMap = ({ records, layers, districts, className }: Props) => (
-  <section className={`${styles.map} ${className ?? ''}`.trim()} aria-label="본 방 기록 지도">
-    <MapCanvas shared {...layers.canvasProps} coordinateMenu={layers.coordinateMenu} />
-    {layers.locationPick && <RecordLocationPick pick={layers.locationPick} />}
-    <StreetMemoImpressionLog memos={layers.memo.visibleMemos} />
-    {districts}
-    <button
-      className={styles.recenter}
-      type="button"
-      aria-label="현재 위치로 이동"
-      onClick={() => records.moveToCurrentLocation(layers.suggestRegisterAt)}
-    >
-      <Icon name="target" size={22} />
-    </button>
-    <MapZoomControl className={styles.zoom} level={records.level} onChange={records.setLevel} />
-    {!records.selected && layers.memo.mode === null && <RecordNeighborhoodBanner className={styles.banner} />}
-    <StreetMemoPanel layer={layers.memo} className={styles.memoCard} />
-    <RecordRegisterSuggestion
-      isOpen={layers.isSuggestingRegister}
-      onAccept={layers.acceptRegisterSuggestion}
-      onClose={layers.closeRegisterSuggestion}
-    />
-  </section>
-);
+const RecordsDesktopMap = ({ records, layers, districts, className }: Props) => {
+  // 옆 매물 상세의 대표 영역에 로드뷰가 보이는 동안 촬영 지점과 시야를 이 지도에 함께 그린다.
+  const roadviewSight = useRoadviewSight();
+  return (
+    <section className={`${styles.map} ${className ?? ''}`.trim()} aria-label="본 방 기록 지도">
+      <MapCanvas
+        shared
+        {...layers.canvasProps}
+        coordinateMenu={layers.coordinateMenu}
+        roadviewSight={layers.locationPick === null ? roadviewSight : null}
+      />
+      {layers.locationPick && <RecordLocationPick pick={layers.locationPick} />}
+      <StreetMemoImpressionLog memos={layers.memo.visibleMemos} />
+      {districts}
+      <button
+        className={styles.recenter}
+        type="button"
+        aria-label="현재 위치로 이동"
+        onClick={() => records.moveToCurrentLocation(layers.suggestRegisterAt)}
+      >
+        <Icon name="target" size={22} />
+      </button>
+      <MapZoomControl className={styles.zoom} level={records.level} onChange={records.setLevel} />
+      {!records.selected && layers.memo.mode === null && <RecordNeighborhoodBanner className={styles.banner} />}
+      <StreetMemoPanel layer={layers.memo} className={styles.memoCard} />
+      <RecordRegisterSuggestion
+        isOpen={layers.isSuggestingRegister}
+        onAccept={layers.acceptRegisterSuggestion}
+        onClose={layers.closeRegisterSuggestion}
+      />
+    </section>
+  );
+};
 
 const styles = {
   /* 데스크탑 본 방 기록 지도: 오른쪽 칸 전체. 동네 뱃지는 위에, 확대 축소와 찜 토글은 오른쪽 위에, 현재 위치는 오른쪽 아래에, 메모 카드는 왼쪽 위에 띄운다. */

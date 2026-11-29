@@ -23,6 +23,8 @@ const RecordGroupList = ({ records, onOpen, onNotice, className }: Props) => (
         <PropertyCard
           property={record.summary}
           returnTo={RECORDS_PATH}
+          // 매물 하나를 고른 카드에만 로드뷰를 덮는다. 겹친 매물 여러 장은 목록이라 집 그림 그대로 둔다.
+          showRoadview={records.length === 1}
           onOpen={onOpen === undefined ? undefined : () => onOpen(record.id)}
           actions={<RecordCardMenu propertyId={Number(record.id)} propertyName={record.name} onDone={onNotice} />}
         />

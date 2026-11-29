@@ -90,3 +90,25 @@ it('백그라운드 경로 응답은 완료로 수집하지 않고 경로가 표
   rerender({ ...options, ready: true });
   expect(events('commute_route_viewed')).toHaveLength(1);
 });
+
+it('동 선택에 어떤 동인지와 거래 건수, 추천 배지를 단 동인지를 싣는다', () => {
+  const { result } = renderHook(useNeighborhoodAnalytics, { wrapper, initialProps: initial });
+  result.current.startSearch(conditions);
+  result.current.selectArea({ adminDongCode: '11230640', transactionCount: 42, isRecommended: true });
+  result.current.selectArea({ adminDongCode: '41135550', transactionCount: null, isRecommended: false });
+  const [recommended, outside] = events('neighborhood_area_selected');
+  const searchId = events('neighborhood_search_submitted')[0][1]?.search_id;
+  expect(recommended[1]).toEqual(
+    expect.objectContaining({
+      search_id: searchId,
+      admin_dong_code: '11230640',
+      transaction_count: 42,
+      is_recommended: true,
+    }),
+  );
+  expect(recommended[1]).not.toHaveProperty('rank');
+  expect(recommended[1]).not.toHaveProperty('view_mode');
+  expect(outside[1]).toEqual(
+    expect.objectContaining({ admin_dong_code: '41135550', transaction_count: null, is_recommended: false }),
+  );
+});

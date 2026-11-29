@@ -9,6 +9,7 @@ import {
   commuteAreaToRegion,
   fetchCommuteAreas,
   formatManwon,
+  hasActiveRentTrades,
   parseAdminBoundary,
   rentLabelOf,
   SPARSE_RENT_TRANSACTIONS,
@@ -173,6 +174,7 @@ it('지도 월세 라벨은 만원 단위로 줄이고, 거래가 적은 동네�
     count: SPARSE_RENT_TRANSACTIONS - 1,
     sparse: true,
     filteredOut: true,
+    recommended: false,
     commute: `${area.commuteMinutes}분`,
   });
   // 시세가 없는 동네도 라벨을 두고 통근 시간을 적는다. 월세 자리는 화면이 `월세 정보 없음`으로 채운다.
@@ -181,6 +183,25 @@ it('지도 월세 라벨은 만원 단위로 줄이고, 거래가 적은 동네�
     count: 0,
     sparse: false,
     filteredOut: false,
+    recommended: false,
     commute: `${area.commuteMinutes}분`,
   });
+});
+
+it('거래가 30건 이상인 동은 통근 시간과 상관없이 모두 추천하고, 월세 조건 밖이거나 거래가 적거나 시세가 없으면 추천하지 않는다', async () => {
+  const result = await load();
+  const area = result.areas[0];
+  const rentOf = (transactionCount: number) => ({
+    monthlyRentKrw: 548_000,
+    depositKrw: 10_000_000,
+    transactionCount,
+    legalDongNames: [],
+  });
+  const far = { ...area, commuteMinutes: 39, rent: rentOf(SPARSE_RENT_TRANSACTIONS) };
+  expect(hasActiveRentTrades(far)).toBe(true);
+  expect(rentLabelOf(far, false).recommended).toBe(true);
+  expect(rentLabelOf(far, true).recommended).toBe(false);
+  expect(hasActiveRentTrades({ rent: rentOf(SPARSE_RENT_TRANSACTIONS - 1) })).toBe(false);
+  expect(rentLabelOf({ ...area, rent: rentOf(SPARSE_RENT_TRANSACTIONS - 1) }, false).recommended).toBe(false);
+  expect(hasActiveRentTrades({ rent: null })).toBe(false);
 });

@@ -1106,6 +1106,38 @@ it('공개 탐색 데스크탑 왼쪽 칸은 찾은 동네 카드를 통근 시�
   }
 });
 
+it('결과 지도는 통근 조건에 맞는 동을 모두 칠하고 보기 전환을 두지 않으며, 동을 고르면 거래 건수와 추천 여부를 남긴다', async () => {
+  const matchMedia = useDesktopViewport();
+  try {
+    show(true);
+    const user = await choosePoint();
+    await user.click(screen.getByRole('button', { name: '이 조건으로 동네 찾기' }));
+    const list = within(await screen.findByRole('list', { name: '찾은 동네 목록' }));
+    // 거래가 적은 신림동(18건)과 시세가 없는 정자동도 지도에 칠한다. 추천 동만 칠하는 보기 전환은 없다.
+    expect(screen.getByRole('button', { name: '신림동' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정자동' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: '지도에 칠할 동네' })).not.toBeInTheDocument();
+    const selections = () =>
+      vi.mocked(trackPostHogEvent).mock.calls.filter(([event]) => event === 'neighborhood_area_selected');
+    await user.click(list.getByRole('button', { name: /역삼1동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(
+      expect.objectContaining({ admin_dong_code: '11230640', transaction_count: 42, is_recommended: true }),
+    );
+    // 거래 30건 미만인 동은 추천이 아니다.
+    await user.click(list.getByRole('button', { name: /신림동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(expect.objectContaining({ transaction_count: 18, is_recommended: false }));
+    // 시세가 없는 동은 거래 건수가 null이고 추천이 아니다.
+    await user.click(list.getByRole('button', { name: /정자동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(
+      expect.objectContaining({ transaction_count: null, is_recommended: false }),
+    );
+    expect(selections().at(-1)?.[1]).not.toHaveProperty('rank');
+    expect(trackPostHogEvent).not.toHaveBeenCalledWith('neighborhood_view_mode_changed', expect.anything());
+  } finally {
+    matchMedia.mockRestore();
+  }
+});
+
 it('데스크탑은 결과를 둔 채 조건을 바꿔도 다시 검색을 누를 때만 재조회하고, 지난 검색과 같으면 다시 검색을 막는다', async () => {
   const viewport = useDesktopViewport();
   const requests: string[] = [];
@@ -1521,6 +1553,23 @@ it('동네 찾기 결과 지도의 매물 마커를 누르면 그 매물의 정�
   await user.click(await screen.findByRole('button', { name: '마커 신림역 원룸' }));
   expect(await screen.findByText('서울 관악구 신림로 12')).toBeInTheDocument();
 });
+it('모바일 위치 선택 지도에서 매물 시트가 열려 있으면 조건 카드를 두지 않아, 시트를 접어도 두 겹으로 겹치지 않는다', async () => {
+  useOneRecordedProperty();
+  show(false, undefined, true);
+  const user = userEvent.setup();
+  expect(await screen.findByRole('region', { name: '출퇴근 조건' })).toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: '마커 신림역 원룸' }));
+  const sheet = await screen.findByRole('region', { name: /신림역 원룸/ });
+  expect(screen.queryByRole('region', { name: '출퇴근 조건' })).not.toBeInTheDocument();
+  await user.click(within(sheet).getByRole('button', { name: '시트 접기' }));
+  expect(sheet).toHaveAttribute('data-mode', 'peek');
+  expect(screen.queryByRole('region', { name: '출퇴근 조건' })).not.toBeInTheDocument();
+  // 카드 위에 있던 현재 위치 버튼은 시트 위로 옮겨 남긴다.
+  expect(screen.getByRole('button', { name: '내 현재 위치로 이동' })).toBeInTheDocument();
+  await user.click(within(sheet).getByRole('button', { name: '정보 닫기' }));
+  expect(await screen.findByRole('region', { name: '출퇴근 조건' })).toBeInTheDocument();
+});
+
 it('동네 찾기 결과에서 매물 마커를 눌러도 출퇴근 장소는 바뀌지 않는다', async () => {
   useOneRecordedProperty();
   show(false, undefined, true);

@@ -44,6 +44,14 @@ describe('휴대폰 하단 탭', () => {
     expect(screen.queryByRole('button', { name: '사용방법' })).not.toBeInTheDocument();
   });
 
+  it('탭 위에서 시작한 끌기는 화면을 움직이지 않는다(누르기만 받는다)', () => {
+    renderAt('/neighborhoods');
+    const bar = screen.getByRole('navigation', { name: '하단 탭' });
+    expect(getComputedStyle(bar).touchAction).toBe('none');
+    fireEvent.click(screen.getByRole('button', { name: '마이' }));
+    expect(screen.getByRole('status', { name: '주소' })).toHaveTextContent('/me');
+  });
+
   it('앱에서도 웹과 같은 세 탭을 둔다', () => {
     window.__JACHWI_NATIVE_APP__ = { platform: 'ios', version: 1 };
     renderAt('/neighborhoods');

@@ -30,6 +30,10 @@ const meta = {
     propertyId: { control: false, description: '사진을 불러올 매물 ID. 표본 사진 캐시는 10번에만 있다.' },
     propertyName: { description: '사진 버튼 접근성 이름에 쓰는 매물 이름.' },
     photos: { control: 'object', description: '대표 사진으로 쓸 사진 목록. 첫 장을 보여 준다.' },
+    location: {
+      control: false,
+      description: '매물 자리. 사진이 없으면 이 자리의 로드뷰를 띄운다. Storybook은 데모 지도라 기본 이미지만 보인다.',
+    },
     backTo: { description: '뒤로 가기 버튼이 이동할 주소.' },
     backState: { control: false },
     showBackButton: { description: '왼쪽 위 뒤로 가기 버튼을 보일지.' },

@@ -9,9 +9,10 @@ import { COORDINATE_ACTION_Z_INDEX, COORDINATE_MENU_Z_INDEX } from '../lib/mapMa
 import { pinchLevelDelta } from '../lib/mapPinchZoom';
 import { cardFlipsBelow } from '../lib/mapRegionCardPlacement';
 import { createMapRegionLayer, READY_TIMEOUT_MS } from '../lib/mapRegionLayer';
+import { createMapRoadviewSightLayer } from '../lib/mapRoadviewSightLayer';
 import { createMapTapGuard } from '../lib/mapTapGuard';
 import { MAP_TIMING, markMapTiming } from '../lib/mapTiming';
-import { NEAR_MOVE_MS } from '../lib/mapViewFlight';
+import { distanceMeters } from '../lib/mapViewportQuery';
 import {
   isNaverSdkAvailable,
   type LiveMap,
@@ -30,7 +31,7 @@ const EMPTY_MARKERS: NonNullable<MapCanvasProps['markers']> = [];
 const EMPTY_CIRCLES: NonNullable<MapCanvasProps['circles']> = [];
 const EMPTY_REGIONS: NonNullable<MapCanvasProps['regions']> = [];
 /**
- * 시점 옮기기가 끝났다고 보는 최대 시간. 가까운 곳(morph 180ms)은 이 값을, 먼 곳을 여러 단계로 옮길 때는 그 시간에 이만큼 더한 값을 쓴다.
+ * 시점 옮기기가 끝났다고 보는 최대 시간. 가까운 곳은 `panTo`(180ms)로, 먼 곳은 바로 옮기므로 이 값 하나로 충분하다.
  * 이 안에 목표에 못 닿은 idle은 중간 시점으로 본다.
  */
 const VIEW_SETTLE_MS = 450;
@@ -58,6 +59,7 @@ type LiveMapProps = Pick<
   | 'selectedRegionId'
   | 'onSelectRegion'
   | 'onHoverRegion'
+  | 'roadviewSight'
 >;
 
 /** SDK의 수명과 동기화는 이 Hook에만 두고 화면은 지도 표현만 조립한다. */
@@ -83,6 +85,7 @@ const useNaverMap = ({
   selectedRegionId = null,
   onSelectRegion,
   onHoverRegion,
+  roadviewSight = null,
 }: LiveMapProps) => {
   const config = usePublicConfig();
   const isDesktop = useIsDesktop();
@@ -110,7 +113,7 @@ const useNaverMap = ({
   const overlayReady = mapReady && renderReady;
   const canvasRef = useRef<HTMLDivElement>(null);
   const gestureActiveRef = useRef(false);
-  // 화면이 시점을 옮기는 애니메이션(morph) 도중 지도 크기를 다시 맞추면 SDK가 애니메이션을 그 자리에서 멈춘다.
+  // 화면이 시점을 옮기는 애니메이션(panTo) 도중 지도 크기를 다시 맞추면 SDK가 애니메이션을 그 자리에서 멈춘다.
   // 동네를 고르며 옆 칸이 열려 지도 폭이 바뀌면 목표 확대 단계에 못 미쳐 정류장, 부동산 마커가 뜨지 않으므로
   // 애니메이션이 끝나는 idle까지 크기 맞춤을 미룬다.
   const viewAnimatingRef = useRef(false);
@@ -342,11 +345,9 @@ const useNaverMap = ({
     relayoutIfResized(map);
     viewAnimatingRef.current = true;
     const startedAt = performance.now();
-    const target = { startedAt, settleMs: VIEW_SETTLE_MS, ...boundedCenter, level };
-    viewTargetRef.current = target;
-    const duration = engine.animateView(map, engine.latLng(boundedCenter.latitude, boundedCenter.longitude), level);
-    // 먼 곳은 줄였다가 옮기고 다시 확대하느라 오래 걸린다. 그 사이 단계마다 오는 idle을 도착으로 받지 않게 기다릴 시간을 늘린다.
-    target.settleMs = Math.max(VIEW_SETTLE_MS, duration - NEAR_MOVE_MS + VIEW_SETTLE_MS);
+    viewTargetRef.current = { startedAt, settleMs: VIEW_SETTLE_MS, ...boundedCenter, level };
+    // 모든 코드 이동은 줄였다가 옮기고 다시 확대하지 않고 한 번에 옮긴다(가까우면 panTo, 멀면 바로).
+    engine.moveView(map, engine.latLng(boundedCenter.latitude, boundedCenter.longitude), level);
   }, [boundedCenter, engine, liveMode, mapReady, animateView, level]);
 
   useEffect(() => {
@@ -574,6 +575,34 @@ const useNaverMap = ({
       if (regionLayerRef.current === layer) regionLayerRef.current = null;
     };
   }, [engine, liveMode, mapReady]);
+
+  const sightLayerRef = useRef<ReturnType<typeof createMapRoadviewSightLayer> | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const sdk = window.naver?.maps;
+    if (!liveMode || !mapReady || map === null || sdk == null || !isNaverSdkAvailable()) return;
+    const layer = createMapRoadviewSightLayer(map, sdk);
+    sightLayerRef.current = layer;
+    return () => {
+      if (isNaverSdkAvailable()) layer.dispose();
+      if (sightLayerRef.current === layer) sightLayerRef.current = null;
+    };
+  }, [engine, liveMode, mapReady]);
+
+  // 로드뷰를 끌어 돌리면 시야가 한 프레임에 한 번쯤 바뀐다. 그때마다 부채꼴의 꼭짓점만 바꾼다.
+  useEffect(() => {
+    const map = mapRef.current;
+    const width = containerRef.current?.clientWidth ?? 0;
+    if (map === null || !isNaverSdkAvailable()) return;
+    const bounds = engine.getBounds(map);
+    const middle = (bounds.north + bounds.south) / 2;
+    const metersPerPixel =
+      width > 0
+        ? distanceMeters({ latitude: middle, longitude: bounds.west }, { latitude: middle, longitude: bounds.east }) /
+          width
+        : 0;
+    sightLayerRef.current?.sync(roadviewSight, metersPerPixel);
+  }, [engine, roadviewSight, level, mapReady, settledVersion]);
 
   useEffect(() => {
     regionLayerRef.current?.sync(regions, selectedRegionId, isDesktop ? 'full' : 'chip');
