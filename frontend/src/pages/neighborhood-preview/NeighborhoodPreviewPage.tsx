@@ -4,6 +4,7 @@ import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 
 import { useRecordsMapController } from '@/pages/design-records/RecordsMapProvider';
 import { readAnalyzeCommute, readSearchedAddress } from '@/features/map/lib/searchedAddressState';
+import { clearResultOverview, useResultOverviewRequest } from '@/features/onboarding/lib/tutorialResultOverview';
 import StreetMemoPanel from '@/features/street-memo/ui/street-memo-panel/StreetMemoPanel';
 import StreetMemoSheet from '@/features/street-memo/ui/street-memo-sheet/StreetMemoSheet';
 import useEscapeKey from '@/shared/lib/hooks/useEscapeKey';
@@ -64,6 +65,16 @@ const NeighborhoodPreviewPage = () => {
     openSelection.current();
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [selectOnMap, location.pathname, location.search, preview.mapPath, navigate]);
+  // 튜토리얼이 결과 단계로 넘어가며 요청했을 때만, 결과가 나오면 칠해진 동네가 한눈에 보이게 한 번 넓힌다.
+  const isOverviewRequested = useResultOverviewRequest();
+  const isResultReady = !preview.isAnalyzing && !preview.error && preview.resultAreas.length > 0;
+  const showOverview = useRef(preview.showResultOverview);
+  showOverview.current = preview.showResultOverview;
+  useEffect(() => {
+    if (!isOverviewRequested || !isResultReady) return;
+    showOverview.current();
+    clearResultOverview();
+  }, [isOverviewRequested, isResultReady]);
   useEscapeKey(() => preview.cancelMapSelection());
   const isRoutePage = useMatch(`${preview.mapPath}/${ROUTE_PATTERNS.area}/*`);
   if (isRoutePage && !preview.selected && !preview.isAnalyzing && !preview.error) {

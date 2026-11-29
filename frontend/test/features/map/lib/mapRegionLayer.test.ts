@@ -416,10 +416,10 @@ describe('경계 레이어', () => {
       commute,
       ...extra,
     });
-    // 경도 0.0005도는 확대 단계 6(네이버 zoom 14)에서 약 6px라 이름표가 서로 겹친다.
+    // 경도 0.0008도는 확대 단계 6(네이버 zoom 14)에서 약 9px라 이름표가 서로 겹치고, 단계 1에서는 약 300px라 떨어진다.
     const regions = [
       region('far', { center: { latitude: 37.5, longitude: 127 }, rentLabel: label('40분') }),
-      region('near', { center: { latitude: 37.5, longitude: 127.0005 }, rentLabel: label('10분') }),
+      region('near', { center: { latitude: 37.5, longitude: 127.0008 }, rentLabel: label('10분') }),
       region('apart', { center: { latitude: 37.5, longitude: 127.05 }, rentLabel: label('50분') }),
     ];
     setLevel(6);

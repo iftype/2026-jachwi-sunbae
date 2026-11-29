@@ -3,14 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { clearResultOverview, useResultOverviewRequest } from '@/features/onboarding/lib/tutorialResultOverview';
 import TutorialTour from '@/features/onboarding/ui/tutorial-tour/TutorialTour';
 import { trackPostHogEvent } from '@/shared/lib/analytics/posthog';
 
 vi.mock('@/shared/lib/analytics/posthog', () => ({ trackPostHogEvent: vi.fn() }));
 const Where = () => {
   const location = useLocation();
+  const isOverviewRequested = useResultOverviewRequest();
   return (
     <>
+      <output aria-label="결과 한눈에 보기 요청">{String(isOverviewRequested)}</output>
       <output aria-label="주소">{location.pathname}</output>
       <output aria-label="이동 상태">{JSON.stringify(location.state)}</output>
     </>
@@ -173,5 +176,19 @@ describe('TutorialTour', () => {
     expect(title()).toBe('마음에 드는 동네는 찜해요');
     await waitFor(() => expect(title()).toBe('본 방은 지도에서 기록해요'), { timeout: 2000 });
     await waitFor(() => expect(where()).toBe('/'));
+  });
+
+  it('결과 단계로 넘어갈 때만 결과가 한눈에 보이게 지도를 넓혀 달라고 요청하고, 다음 단계로 가면 거둔다', async () => {
+    clearResultOverview();
+    const { user } = show('/neighborhoods');
+    const requested = () => screen.getByLabelText('결과 한눈에 보기 요청').textContent;
+    expect(requested()).toBe('false');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(requested()).toBe('false');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(title()).toBe('결과에서 동네를 골라 봐요');
+    expect(requested()).toBe('true');
+    await user.click(screen.getByRole('button', { name: '다음' }));
+    expect(requested()).toBe('false');
   });
 });
