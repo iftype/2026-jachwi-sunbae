@@ -66,6 +66,14 @@ export const test = base.extend<IphoneFixtures>({
       );
     }
     await context.route(ANALYTICS_URL, (route) => route.abort());
+    // 처음 온 사람에게 한 번 저절로 뜨는 사용 가이드 튜토리얼은 경로마다 따로 보지 않는다. 이미 본 것으로 둔다.
+    await context.addInitScript(() => {
+      try {
+        localStorage.setItem('jachwi.tutorial-auto-seen', 'true');
+      } catch {
+        // 저장소를 못 쓰면 튜토리얼도 저절로 뜨지 않는다.
+      }
+    });
     if (MAP_SDK_MODE === 'stub') {
       await context.route(MAP_SDK_URL, async (route) => {
         const { status, body, contentType } = await fetchStub(route.request().url());
