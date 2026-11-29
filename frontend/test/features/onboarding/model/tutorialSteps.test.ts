@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { isTutorialStart, TUTORIAL_START_STATE } from '@/features/onboarding/lib/tutorialStart';
+import {
+  countFirstPageProperties,
+  isTutorialStart,
+  TUTORIAL_START_STATE,
+} from '@/features/onboarding/lib/tutorialStart';
 import {
   isOnTutorialScreen,
   nextSectionIndex,
@@ -40,5 +44,12 @@ describe('tutorialSteps', () => {
     expect(isTutorialStart(TUTORIAL_START_STATE)).toBe(true);
     expect(isTutorialStart({ startTutorial: 'yes' })).toBe(false);
     expect(isTutorialStart(null)).toBe(false);
+  });
+
+  it('캐시의 매물 목록은 모양을 확인해 첫 쪽 매물 수를 센다', () => {
+    expect(countFirstPageProperties({ pages: [{ content: [{}, {}] }] })).toBe(2);
+    expect(countFirstPageProperties({ pages: [{ content: [] }] })).toBe(0);
+    expect(countFirstPageProperties(undefined)).toBeNull();
+    expect(countFirstPageProperties({ pages: [{}] })).toBeNull();
   });
 });

@@ -233,6 +233,14 @@ const instrument = async ({ context, page }, { geoDelay = 0, mapTiming = false }
     marks: MAP_MARKS,
   });
   await page.addInitScript(watchCreated);
+  // 처음 온 사람에게 한 번 저절로 뜨는 사용 가이드 튜토리얼이 등록 시나리오의 지도 누르기를 가리지 않게 이미 본 것으로 둔다.
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('jachwi.tutorial-auto-seen', 'true');
+    } catch {
+      // 저장소를 못 쓰면 튜토리얼도 저절로 뜨지 않는다.
+    }
+  });
   if (geoDelay > 0) await page.addInitScript(delayGeolocation, geoDelay);
   const failedRequests = [];
   page.on('requestfailed', (request) =>
