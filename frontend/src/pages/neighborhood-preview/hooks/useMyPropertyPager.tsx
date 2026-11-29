@@ -21,7 +21,7 @@ const useMyPropertyPager = (subject: MapInfoSubject | null, mapView: MapView) =>
   );
   const index = rows.findIndex((row) => row.propertyId === current.propertyId);
   if (index < 0) return null;
-  const step = (delta: number) => mapView.stepMyProperty(rows[(index + delta + rows.length) % rows.length]);
+  const step = (delta: number) => mapView.selectMyProperty(rows[(index + delta + rows.length) % rows.length]);
   const controls: ReactNode = (
     <span className={styles.pager}>
       <button type="button" aria-label="이전 매물" onClick={() => step(-1)} disabled={rows.length < 2}>

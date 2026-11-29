@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 
 import { type MapCoordinate, MapLocationError, requestCurrentMapLocation } from '@/features/map/lib/mapLocation';
 import type { MapAddress } from '@/features/map/model/Map';
-import type { MapCenterMove, MapViewCenter } from '@/features/map/model/MapCanvas';
 import { usePropertyList } from '@/features/property/api/useProperties';
 import usePropertyPhotoMarkers from '@/features/property/hooks/usePropertyPhotoMarkers';
 import { takeMovedProperty } from '@/features/property/model/movedProperty';
@@ -76,12 +75,11 @@ const useRecords = (
   const selectedId = selection ? selection.selectedId : localSelectedId;
   const setSelectedId = selection ? selection.setSelectedId : setLocalSelectedId;
   // 기록을 받기 전에는 미리보기 매물 자리에서 시작한다. 기록이 오면 아래에서 첫 기록 자리로 한 번 옮긴다.
-  const [center, setCenter] = useState<MapViewCenter>(SAMPLE_PROPERTIES_VIEW);
+  const [center, setCenter] = useState<MapCoordinate>(SAMPLE_PROPERTIES_VIEW);
   const [level, setLevel] = useState(INTRO_MAP_LEVEL);
   const [notice, setNotice] = useState('');
-  const focus = (point: MapCoordinate, nextLevel = level, opensDetail = false, move?: MapCenterMove) => {
-    const focused = selection?.focusCenter?.(point, nextLevel, opensDetail) ?? point;
-    const next: MapViewCenter = { latitude: focused.latitude, longitude: focused.longitude, move };
+  const focus = (point: MapCoordinate, nextLevel = level, opensDetail = false) => {
+    const next = selection?.focusCenter?.(point, nextLevel, opensDetail) ?? point;
     // 이미 그 자리면 새 좌표 객체를 넣지 않아 지도가 다시 움직이지 않는다.
     setCenter((current) =>
       current.latitude === next.latitude && current.longitude === next.longitude ? current : next,
@@ -171,17 +169,12 @@ const useRecords = (
   };
 
   /** 리스트 카드를 눌러 매물을 열고 지도를 그 매물 핀 자리로 옮긴다. 배율은 그대로 두어 주변을 함께 본다. 위치가 없는 매물은 고르기만 한다. */
-  const showRecordOnMap = (recordId: string, move?: MapCenterMove) => {
+  const showRecordOnMap = (recordId: string) => {
     showRecord(recordId);
     const record = records.find((item) => item.id === recordId);
     if (record !== undefined && record.latitude !== null && record.longitude !== null)
-      focus({ latitude: record.latitude, longitude: record.longitude }, level, true, move);
+      focus({ latitude: record.latitude, longitude: record.longitude }, level, true);
   };
-  /**
-   * 시트와 상세 칸의 이전, 다음 매물 화살표. 확대 단계는 두고 그 매물 자리로 한 번에 옮긴다.
-   * 먼 매물이어도 줄였다가 옮기고 다시 확대하는 비행(`planViewFlight`)을 하지 않는다.
-   */
-  const stepRecordOnMap = (recordId: string) => showRecordOnMap(recordId, 'direct');
 
   // 주소 검색으로 간 자리. 지도에 단순한 핀으로 남긴다.
   const [searchedPoint, setSearchedPoint] = useState<(MapCoordinate & { name: string }) | null>(null);
@@ -245,7 +238,6 @@ const useRecords = (
     createdId,
     showRecord,
     showRecordOnMap,
-    stepRecordOnMap,
     notice,
     setNotice,
   };

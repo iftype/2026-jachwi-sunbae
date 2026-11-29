@@ -11,7 +11,6 @@ import { cardFlipsBelow } from '../lib/mapRegionCardPlacement';
 import { createMapRegionLayer, READY_TIMEOUT_MS } from '../lib/mapRegionLayer';
 import { createMapTapGuard } from '../lib/mapTapGuard';
 import { MAP_TIMING, markMapTiming } from '../lib/mapTiming';
-import { NEAR_MOVE_MS } from '../lib/mapViewFlight';
 import {
   isNaverSdkAvailable,
   type LiveMap,
@@ -30,7 +29,7 @@ const EMPTY_MARKERS: NonNullable<MapCanvasProps['markers']> = [];
 const EMPTY_CIRCLES: NonNullable<MapCanvasProps['circles']> = [];
 const EMPTY_REGIONS: NonNullable<MapCanvasProps['regions']> = [];
 /**
- * 시점 옮기기가 끝났다고 보는 최대 시간. 가까운 곳(morph 180ms)은 이 값을, 먼 곳을 여러 단계로 옮길 때는 그 시간에 이만큼 더한 값을 쓴다.
+ * 시점 옮기기가 끝났다고 보는 최대 시간. 가까운 곳은 `panTo`(180ms)로, 먼 곳은 바로 옮기므로 이 값 하나로 충분하다.
  * 이 안에 목표에 못 닿은 idle은 중간 시점으로 본다.
  */
 const VIEW_SETTLE_MS = 450;
@@ -110,7 +109,7 @@ const useNaverMap = ({
   const overlayReady = mapReady && renderReady;
   const canvasRef = useRef<HTMLDivElement>(null);
   const gestureActiveRef = useRef(false);
-  // 화면이 시점을 옮기는 애니메이션(morph) 도중 지도 크기를 다시 맞추면 SDK가 애니메이션을 그 자리에서 멈춘다.
+  // 화면이 시점을 옮기는 애니메이션(panTo) 도중 지도 크기를 다시 맞추면 SDK가 애니메이션을 그 자리에서 멈춘다.
   // 동네를 고르며 옆 칸이 열려 지도 폭이 바뀌면 목표 확대 단계에 못 미쳐 정류장, 부동산 마커가 뜨지 않으므로
   // 애니메이션이 끝나는 idle까지 크기 맞춤을 미룬다.
   const viewAnimatingRef = useRef(false);
@@ -138,7 +137,6 @@ const useNaverMap = ({
   hoverCallbackRef.current = onHoverRegion;
   // 남한 밖 좌표를 받아도 지도는 남한 안만 비춘다.
   const boundedCenter = useMemo(() => clampToSouthKorea(center), [center.latitude, center.longitude]);
-  const centerMove = center.move ?? 'fly';
   const engine = useMemo(
     () => naverEngine(config.naverMapClientId ?? '', customStyleId),
     [config.naverMapClientId, customStyleId],
@@ -343,17 +341,10 @@ const useNaverMap = ({
     relayoutIfResized(map);
     viewAnimatingRef.current = true;
     const startedAt = performance.now();
-    const target = { startedAt, settleMs: VIEW_SETTLE_MS, ...boundedCenter, level };
-    viewTargetRef.current = target;
-    const targetCenter = engine.latLng(boundedCenter.latitude, boundedCenter.longitude);
-    // 매물 넘기기는 줄였다가 옮기고 다시 확대하지 않고 한 번에 옮긴다.
-    const duration =
-      centerMove === 'direct'
-        ? engine.moveView(map, targetCenter, level)
-        : engine.animateView(map, targetCenter, level);
-    // 먼 곳은 줄였다가 옮기고 다시 확대하느라 오래 걸린다. 그 사이 단계마다 오는 idle을 도착으로 받지 않게 기다릴 시간을 늘린다.
-    target.settleMs = Math.max(VIEW_SETTLE_MS, duration - NEAR_MOVE_MS + VIEW_SETTLE_MS);
-  }, [boundedCenter, centerMove, engine, liveMode, mapReady, animateView, level]);
+    viewTargetRef.current = { startedAt, settleMs: VIEW_SETTLE_MS, ...boundedCenter, level };
+    // 모든 코드 이동은 줄였다가 옮기고 다시 확대하지 않고 한 번에 옮긴다(가까우면 panTo, 멀면 바로).
+    engine.moveView(map, engine.latLng(boundedCenter.latitude, boundedCenter.longitude), level);
+  }, [boundedCenter, engine, liveMode, mapReady, animateView, level]);
 
   useEffect(() => {
     if (

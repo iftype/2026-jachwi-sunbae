@@ -14,7 +14,6 @@ import { requestCurrentMapLocation } from '@/features/map/lib/mapLocation';
 import { MapLocationError } from '@/features/map/lib/mapLocation';
 import { distanceMeters } from '@/features/map/lib/mapViewportQuery';
 import type { MapAddress, MapBounds } from '@/features/map/model/Map';
-import type { MapCenterMove, MapViewCenter } from '@/features/map/model/MapCanvas';
 import { MAX_MAP_LEVEL, MIN_MAP_LEVEL } from '@/features/map/ui/map-zoom-control/MapZoomControl';
 import { completeExploration, startExploration } from '@/features/onboarding/lib/explorationJourney';
 import { INTRO_MAP_LEVEL, SAMPLE_PROPERTIES_VIEW } from '@/features/property/model/sampleProperties';
@@ -90,8 +89,7 @@ const useNeighborhoodPreview = () => {
   // 지도 시점(가운데와 확대 단계)은 하나다. 위치를 고르는 지도와 결과 지도가 같은 지도를 쓰므로, 두 단계를 오가도 보던 시점이 그대로 이어진다.
   // 손가락이나 휠로 옮긴 시점은 다시 그리지 않고 기억만 했다가, 확대, 축소 버튼이나 이동이 이 자리에서 옮긴다.
   // 출퇴근 장소를 고른 적이 없으면 기록 지도의 첫 화면과 같은 미리보기 매물 자리에서 시작한다.
-  // `move`는 다음 이동 방식(`direct`면 매물 넘기기처럼 한 번에)이다. 다른 이동이나 손으로 옮기면 지운다.
-  const mapView = useRef<{ latitude: number; longitude: number; level: number; move?: MapCenterMove }>({
+  const mapView = useRef<{ latitude: number; longitude: number; level: number }>({
     latitude: restoredSearch?.destination.latitude ?? SAMPLE_PROPERTIES_VIEW.latitude,
     longitude: restoredSearch?.destination.longitude ?? SAMPLE_PROPERTIES_VIEW.longitude,
     level: INTRO_MAP_LEVEL,
@@ -101,8 +99,8 @@ const useNeighborhoodPreview = () => {
   const readMapViewport = () => mapViewportReader.current?.() ?? undefined;
   // 지도 시점은 ref에 두므로, 목록에서 정류장을 고를 때처럼 시점만 바꾸면 다시 그리도록 이 값을 올린다.
   const [, setMapViewVersion] = useState(0);
-  const moveMapView = (view: { latitude: number; longitude: number; level: number; move?: MapCenterMove }) => {
-    mapView.current = { latitude: view.latitude, longitude: view.longitude, level: view.level, move: view.move };
+  const moveMapView = (view: { latitude: number; longitude: number; level: number }) => {
+    mapView.current = { latitude: view.latitude, longitude: view.longitude, level: view.level };
     setMapViewVersion((version) => version + 1);
   };
   const [hasChosenMapPoint, setHasChosenMapPoint] = useState(Boolean(restoredSearch));
@@ -270,10 +268,9 @@ const useNeighborhoodPreview = () => {
     if (isPublicExplore) startExploration('commute', isMockData);
     setPhase('analyzing');
   };
-  const mapCenter: MapViewCenter = {
+  const mapCenter: { latitude: number; longitude: number } = {
     latitude: mapView.current.latitude,
     longitude: mapView.current.longitude,
-    move: mapView.current.move,
   };
   const rememberMapCenter = (latitude: number, longitude: number) => {
     mapView.current = { latitude, longitude, level: mapView.current.level };
@@ -589,8 +586,8 @@ const useNeighborhoodPreview = () => {
       else if (routeAreaId) navigate(mapPath, { replace: true });
     },
     /** 지도에서 마커를 누르면 확대 단계는 그대로 두고 그 마커 자리를 가운데로 옮긴다. */
-    focusPoint: (point: { latitude: number; longitude: number }, move?: MapCenterMove) =>
-      moveMapView({ latitude: point.latitude, longitude: point.longitude, level: mapView.current.level, move }),
+    focusPoint: (point: { latitude: number; longitude: number }) =>
+      moveMapView({ latitude: point.latitude, longitude: point.longitude, level: mapView.current.level }),
     /** 지도 검색(위쪽 검색창)으로 고른 장소. 지도를 그곳으로 옮기고 검색 핀을 찍을 뿐, 출퇴근 장소와 통근 분석은 바꾸지 않는다. */
     searchPin,
     searchTo: (address: MapAddress) => {
