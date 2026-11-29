@@ -180,7 +180,9 @@ export const createMapRegionLayer = (
       region.name !== '' &&
       ((region.rentLabel !== undefined && level <= REGION_LABEL_SHOW_LEVEL) ||
         (region.showsName === true && !region.rentLabel));
-    const visibleChips = isChip ? pickVisibleChips(regions.filter(wantsChip), selectedId, level) : null;
+    const visibleChips = isChip
+      ? pickVisibleChips(regions.filter(wantsChip), selectedId, level, REGION_LABEL_SHOW_LEVEL)
+      : null;
     // 나눠 그리는 중이면 이번 묶음에 넣을 동을 고른다. 같은 단계 안에서는 지금 화면 중심에 가까운 동부터 넣는다.
     let toCreate: Set<string> | null = null;
     if (staging) {
