@@ -13,7 +13,7 @@ const renderDocked = () =>
     <div className="NeighborhoodPreviewPage-page">
       <BottomSheet
         title="동네 정보"
-        fullPage={false}
+
         onClose={() => undefined}
         floating={<LocationControls preview={preview} isResult docked className={hideWhenSheetExpanded} />}
       >

@@ -193,6 +193,27 @@ describe('경계 레이어', () => {
     expect(polygons[1].options.paths[0][0]).toEqual({ lat: 37.6, lng: 127 });
   });
 
+  it('다른 탭으로 가 경계가 빈 목록이 되면 경계와 동네 이름표를 모두 지도에서 내린다', () => {
+    const { layer, polygons, overlays, setLevel, flush } = setup();
+    const rentLabel = { price: '55만', count: 40, sparse: false, filteredOut: false, commute: '4분' };
+    setLevel(6);
+    layer.sync(
+      Array.from({ length: 3 }, (_, index) =>
+        region(`dong-${index}`, { center: { latitude: 37.5, longitude: 127 + index * 0.01 }, rentLabel }),
+      ),
+      null,
+    );
+    flush();
+    expect(polygons).toHaveLength(3);
+    expect(overlays).toHaveLength(3);
+    layer.sync([], null);
+    flush();
+    const removed = (item: { setMap: { mock: { calls: unknown[][] } } }) =>
+      item.setMap.mock.calls.some(([value]) => value === null);
+    expect(polygons.every(removed)).toBe(true);
+    expect(overlays.every(removed)).toBe(true);
+  });
+
   it('빈 면은 그리지 않는다', () => {
     const { layer, polygons } = setup();
     layer.sync([region('a', { polygons: [[ring(37.5)], []] })], null);
@@ -310,7 +331,7 @@ describe('경계 레이어', () => {
     expect(overlays.every((overlay) => overlay.setMap.mock.calls.some(([value]) => value === null))).toBe(true);
   });
 
-  it('통근 결과의 동네마다 동 이름과 월세를 함께 보여 주는 라벨을 하나씩 두고, 7단계보다 멀면 모두 거둔다', () => {
+  it('통근 결과의 동네마다 동 이름과 월세를 함께 보여 주는 라벨을 하나씩 두고, 8단계보다 멀면 모두 거둔다', () => {
     const { layer, overlays, setLevel } = setup();
     const rentLabel = { price: null, count: 0, sparse: false, filteredOut: false, commute: '12분' };
     const regions = Array.from({ length: 20 }, (_, index) =>
@@ -321,10 +342,13 @@ describe('경계 레이어', () => {
     expect(overlays).toHaveLength(20);
     expect(overlays.every((overlay) => overlay.content.dataset.compact === 'false')).toBe(true);
     // 이름만 보이는 이름표는 두지 않는다. 가까이서는 늘 월세와 함께 보인다.
-    setLevel(7);
-    layer.sync(regions, null);
-    expect(overlays.every((overlay) => overlay.content.dataset.compact === 'false')).toBe(true);
+    // 예전 기준(7단계)보다 한 단계 먼 8단계에서도 월세 라벨을 그대로 둔다.
     setLevel(8);
+    layer.sync(regions, null);
+    expect(overlays).toHaveLength(20);
+    expect(overlays.every((overlay) => overlay.content.dataset.compact === 'false')).toBe(true);
+    expect(overlays.every((overlay) => !overlay.setMap.mock.calls.some(([value]) => value === null))).toBe(true);
+    setLevel(9);
     layer.sync(regions, null);
     expect(overlays.every((overlay) => overlay.setMap.mock.calls.some(([value]) => value === null))).toBe(true);
   });
@@ -355,18 +379,31 @@ describe('경계 레이어', () => {
     expect(overlays[3].content).toHaveTextContent('월세 55만');
   });
 
-  it('휴대폰 이름표는 데스크탑과 같은 7단계부터 보이고, 고른 동은 강조해 앞에 둔다', () => {
+  it('휴대폰 이름표는 데스크탑 월세 라벨과 같은 8단계부터 보이고, 고른 동은 강조해 앞에 둔다', () => {
     const { layer, overlays, engine, setLevel } = setup();
     const rentLabel = { price: null, count: 0, sparse: false, filteredOut: false, commute: '12분' };
     const regions = [region('a', { center: { latitude: 37.5, longitude: 127 }, rentLabel })];
-    setLevel(8);
+    setLevel(9);
     layer.sync(regions, null, 'chip');
     expect(overlays).toHaveLength(0);
-    setLevel(7);
+    setLevel(8);
     layer.sync(regions, 'a', 'chip');
     expect(overlays).toHaveLength(1);
     expect(overlays[0].content).toHaveAttribute('aria-pressed', 'true');
     expect(engine.createOverlay.mock.calls[0][3]).toBeGreaterThan(5);
+  });
+
+  it('데스크탑 월세 라벨도 예전(7단계)보다 한 단계 먼 8단계부터 보인다', () => {
+    const { layer, overlays, setLevel } = setup();
+    const rentLabel = { price: '55만', count: 40, sparse: false, filteredOut: false, commute: '12분' };
+    const regions = [region('a', { center: { latitude: 37.5, longitude: 127 }, rentLabel })];
+    setLevel(9);
+    layer.sync(regions, null, 'full');
+    expect(overlays).toHaveLength(0);
+    setLevel(8);
+    layer.sync(regions, null, 'full');
+    expect(overlays).toHaveLength(1);
+    expect(overlays[0].content).toHaveTextContent('월세 55만');
   });
 
   it('휴대폰 이름표가 서로 겹치면 고른 동, 찜한 동, 통근이 짧은 동 순으로 남기고 나머지는 숨긴다', () => {

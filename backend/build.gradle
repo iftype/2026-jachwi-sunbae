@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.jachwisunbae'
-version = '4.5.1'
+version = '4.6.0'
 description = 'Jachwi Sunbae backend application'
 
 def sourceCommitId = providers.environmentVariable('SOURCE_COMMIT_ID')

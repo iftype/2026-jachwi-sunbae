@@ -4,14 +4,17 @@
 
 `src/shared/lib/analytics/posthog.ts`는 기존 호출부가 사용하는 안정된 진입점이다. SDK는 정적으로 import하지 않는다. 수명주기 상태는 한 런타임이 소유하며 파일별 전역 상태를 함께 초기화하는 조립 로직은 없앤다.
 
-| 모듈 (`shared/lib/analytics/posthog/`)    | 책임                                                                               |
-| ----------------------------------------- | ---------------------------------------------------------------------------------- |
-| `runtime.ts`                              | SDK lazy load·초기화·큐·공통 속성·식별·페이지뷰 캐시의 단일 상태 소유자, 실패 진단 |
-| `configuration.ts`                        | 공개 설정 검증, 마스킹·자동 수집 옵션                                              |
-| `platform.ts`                             | 기기 컨텍스트를 사용해 앱 주입 정보·자취선배 전용 UA로 플랫폼 분류                 |
-| `errorClassification.ts`, `exceptions.ts` | 순수 오류 분류와 오류 전송                                                         |
-| `webVitals.ts`                            | Web Vitals(LCP, INP, CLS, FCP, TTFB)를 따로 받은 청크에서 재서 `web_vital`로 전송  |
-| `types.ts`                                | SDK·공통 속성·오류 등급 타입                                                       |
+| 모듈 (`shared/lib/analytics/posthog/`)    | 책임                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `runtime.ts`                              | SDK lazy load·초기화·큐·공통 속성·식별·페이지뷰 캐시의 단일 상태 소유자, 실패 진단          |
+| `firstScreen.ts`                          | SDK를 받아도 되는 때(첫 화면 뒤)를 정하는 약속                                              |
+| `earlyErrors.ts`                          | SDK를 받기 전의 미처리 오류와 거절을 큐에 넣는다                                            |
+| `configuration.ts`                        | 공개 설정 검증, 마스킹·자동 수집 옵션                                                       |
+| `platform.ts`                             | 기기 컨텍스트를 사용해 앱 주입 정보·자취선배 전용 UA로 플랫폼 분류                          |
+| `errorClassification.ts`, `exceptions.ts` | 순수 오류 분류와 오류 전송                                                                  |
+| `webVitals.ts`                            | Web Vitals(LCP, INP, CLS, FCP, TTFB)를 따로 받은 청크에서 재서 `web_vital`로 전송           |
+| `firstListingCard.ts`                     | 홈의 첫 매물 카드 썸네일이 보인 시간을 회선 정보와 함께 `first_listing_card_visible`로 전송 |
+| `types.ts`                                | SDK·공통 속성·오류 등급 타입                                                                |
 
 `app/analytics/PostHogTracker.tsx`는 React와 SDK 수명주기를 연결한다. 초기화·공통 속성·식별은 layout effect에서 처리해 페이지의 첫 effect 이벤트가 초기화보다 먼저 실행되어 버려지지 않게 한다. 페이지뷰는 그 이후 전송한다. 로그인은 수집의 전제 조건이 아니며 익명 방문에서도 경로와 기능 이벤트를 수집한다.
 
@@ -38,6 +41,16 @@
 
 순위는 Trends에서 이벤트를 고르고 Breakdown을 `memo`(또는 `memo_id`)로 둔 뒤 표로 보면 많이 나온 순으로 정렬된다. 노출 대비 열람 비율은 두 이벤트를 같은 Breakdown으로 놓고 Formula `B / A`로 본다.
 
+## 동네 찾기 추천 배지
+
+동네 찾기 결과 지도는 통근 조건에 맞는 동을 모두 칠하고, 월세 조건 안이고 거래가 30건 이상인 동의 이름표에 `추천` 배지를 붙인다. 배지가 동 고르기를 돕는지 보려고 `neighborhood_area_selected`에 고른 동의 `admin_dong_code`, `transaction_count`, `is_recommended`를 싣는다. 속성 정의는 [탐색 측정 기준](exploration-analytics.md#이벤트-계약)을 따른다. 이벤트는 `useNeighborhoodAnalytics`가 보내고, 추천 여부는 `useNeighborhoodPreview`가 배지와 같은 기준(`hasActiveRentTrades`)으로 정한다.
+
+배포 뒤에는 다음을 배포 전과 견준다.
+
+- 동 선택 비율: 동을 하나 이상 고른 검색 수를 결과 조회(`neighborhood_search_results_viewed`) 수로 나눈 값. 배포 전 최근 60일은 376회 중 205회다.
+- 찜 비율: 동네를 찜한 사용자를 동을 고른 사용자로 나눈 값. 찜 전용 이벤트는 없어 자동 수집 클릭(`찜한 동네에 추가` 버튼)이나 서버의 북마크 수로 센다.
+- 추천 동 선택 비중: 동 선택 가운데 `is_recommended=true`의 비중. 결과 동 대부분이 추천이므로(강남역 40분 기본 조건에서 296곳 중 256곳) 결과 동 가운데 추천 동 비중보다 높은지로 본다. 비중이 비슷하면 배지가 선택을 바꾸지 못한 것이므로 거래 기준(`SPARSE_RENT_TRANSACTIONS`)을 다시 본다.
+
 ## 푸시 퍼널
 
 앱은 푸시로 화면을 열 때 `notification_id`, `notification_type` 쿼리를 붙인다([알림 명세](../../docs/product/specs/notifications.md) `POL-NOTIFICATION-017`). 웹은 `main.tsx`에서 이 쿼리가 있을 때만 `shared/lib/analytics/pushOpen.ts`를 따로 받아, 라우터가 주소를 읽기 전에 쿼리를 지우고 `push_opened`를 한 번 보낸다. 지운 주소로 바꿔 두므로 페이지뷰 경로에 남지 않고, 새로고침이나 뒤로 가기로 다시 기록되지 않는다. 이 모듈은 수집 초기화보다 먼저 실행되므로 초기화될 때까지 0.5초 간격으로 최대 20번 다시 시도한다.
@@ -56,13 +69,26 @@
 
 배달 할인에는 외부 링크가 없어 `cheap_meal_outbound_clicked`는 목표 행동으로 쓰지 않는다.
 
+## SDK를 받는 때
+
+`posthog-js`(약 81kB)는 첫 화면이 그려진 뒤에 받는다. 앱 시작 때 받으면 첫 화면 JS의 약 4분의 1을 차지해, 느린 회선에서 첫 매물 카드와 지도 SDK가 쓸 회선을 나눠 쓴다. `PostHogTracker`가 앱 시작 때 한 번 `holdPostHogSdkLoadUntil(waitForPostHogFirstScreen())`으로 받기를 미루고, 설정과 공통 속성, 페이지뷰는 지금처럼 큐에 넣는다.
+
+| 처음 연 화면  | SDK를 받는 때                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------ |
+| 홈(`/`)       | 문서 `load` 뒤 첫 매물 카드가 보이고(`first_listing_card_visible`을 큐에 넣은 뒤) 브라우저가 한가할 때 |
+| 홈, 카드 없음 | 문서 `load` 뒤 8초가 지나고 브라우저가 한가할 때                                                       |
+| 그 밖의 화면  | 문서 `load` 뒤 브라우저가 한가할 때                                                                    |
+| 공통          | 그전에 탭을 가리거나 떠나면 바로 받는다                                                                |
+
+한가할 때는 `requestIdleCallback`(최대 2초)이고, 없는 브라우저(Safari)는 0.3초 뒤다. 그동안 쌓인 액션은 받은 뒤 들어온 순서대로 보낸다. 미루는 동안 큐가 넘치지 않도록 큐는 300개로 둔다. 미처리 오류와 거절은 SDK의 수집(`capture_exceptions`)이 아직 없으므로 `earlyErrors.ts`가 직접 듣고 `capture_timing: 'before_sdk'`를 붙여 큐에 넣는다. SDK가 준비되면 더 듣지 않아 같은 오류를 두 번 보내지 않는다. 자동 수집(클릭, 세션 녹화)은 SDK가 하므로 받기 전 행동은 남지 않는다. 받기 전에 페이지를 닫으면 큐의 이벤트는 보내지 못한다.
+
 ## 실패와 식별 처리
 
-SDK 로딩 중 액션은 순서대로 큐에 넣는다. 일시적인 import/초기화 실패 후에는 큐를 보존하고 다음 수집 요청에서 재시도한다. 큐는 메모리 증가를 막기 위해 100개로 제한한다. SDK 액션 하나가 예외를 던져도 다른 액션과 제품 동작을 중단시키지 않는다. SDK 호출 자체가 실패한 이벤트는 무한 재전송하지 않는다.
+SDK 로딩 중 액션은 순서대로 큐에 넣는다. 일시적인 import/초기화 실패 후에는 큐를 보존하고 다음 수집 요청에서 재시도한다. 큐는 메모리 증가를 막기 위해 300개로 제한한다. SDK 액션 하나가 예외를 던져도 다른 액션과 제품 동작을 중단시키지 않는다. SDK 호출 자체가 실패한 이벤트는 무한 재전송하지 않는다.
 
 수집 함수의 `true`는 SDK 호출 또는 큐 접수를 의미하며, 서버 수신 확인이 아니다. 토큰이 없거나 큐가 가득 찼거나 동기 SDK 호출이 실패하면 `false`다. ad blocker, 네트워크, 배포 설정 때문에 실제 수신이 누락되는 문제는 dev의 네트워크 요청과 PostHog 이벤트 수신을 별도로 대조해야 한다.
 
-`getPostHogDiagnostics()`는 `disabled/loading/ready/failed`, 대기 액션 수, SDK 액션 실패 수, 큐 초과 거절 수를 반환한다. 네트워크 전송 실패를 확인하는 카운터는 아니다. development에서 실패 사유만 경고하며 토큰·사용자 입력·예외 원문을 출력하지 않는다. 진단 자체를 PostHog에 보내는 재귀 수집은 하지 않는다.
+`getPostHogDiagnostics()`는 `disabled/deferred/loading/ready/failed`, 대기 액션 수, SDK 액션 실패 수, 큐 초과 거절 수를 반환한다. 네트워크 전송 실패를 확인하는 카운터는 아니다. development에서 실패 사유만 경고하며 토큰·사용자 입력·예외 원문을 출력하지 않는다. 진단 자체를 PostHog에 보내는 재귀 수집은 하지 않는다.
 
 수동 기능 이벤트에 공통 속성을 직접 보강하고 `before_send`에서도 자동 수집·오류 이벤트를 보강한다. 속성 등록 실패나 reset으로 환경/버전이 빠지는 경우를 줄이고 호출부가 공통 값을 임의로 덮어쓰지 못하게 한다.
 
@@ -79,6 +105,22 @@ auth_status는 발생 당시 로컬 인증 세션 상태를 나타내는 이벤�
 `web-vitals`로 LCP, INP, CLS, FCP, TTFB를 재서 지표마다 `web_vital` 이벤트(`metric_name`, `metric_value`, `metric_rating`, `navigation_type`)로 보낸다. PostHog의 `capture_performance.web_vitals`는 TTFB가 없고 측정 스크립트를 PostHog 서버에서 따로 받으므로 쓰지 않는다. 측정 코드는 초기화 뒤 별도 청크로 받아 초기 번들을 늘리지 않는다. CLS와 INP는 화면을 숨길 때 확정되므로 Beacon으로 바로 보낸다.
 
 모든 이벤트의 `before_send`가 `screen_route`(지금 화면의 라우트 패턴, `shared/lib/analytics/screenRoute.ts`)를 붙인다. 매물 번호, 동 코드, 쿼리는 싣지 않고 라우터에 없는 주소는 `*`로 묶는다. `web_vital`의 `screen_route`는 처음 연 화면이고, 값이 확정된 때의 화면은 `report_screen_route`다. 플랫폼(`platform`)과 트래픽 구분(`traffic_type`)은 다른 이벤트처럼 `before_send`가 붙인다.
+
+### 첫 매물 카드 노출 시간
+
+실험실 Slow 4G만으로는 실제 사용자에게 의미 있는 값인지 알 수 없어, 홈(`/`)의 첫 매물 카드가 보인 시간을 회선과 함께 모은다. 지도 마커의 대표 사진 `img`가 `load`된 첫 순간에 한 번만 `first_listing_card_visible`을 보낸다. 기본 집 이미지만 그려진 카드는 세지 않는다. 처음 연 화면이 홈이 아니거나, 보내는 때 홈을 떠났거나 탭이 가려져 있으면 보내지 않는다. 앱 안에서 화면을 옮겨 온 경우 기준점(navigation start)이 달라 재지 않는다.
+
+| 속성                        | 값                                                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `time_ms`                   | `performance.now()`를 반올림한 밀리초. 기준점은 navigation start                                       |
+| `screen_route`              | 처음 연 화면의 라우트 패턴(홈은 `/`)                                                                   |
+| `platform`                  | `web`, `ios_webview`, `android_webview`. 다른 이벤트와 같은 방식으로 붙는다                            |
+| `visit_type`                | `first` 또는 `returning`. 이 브라우저에 `jachwi-analytics-visited=1`이 있었는지. 저장소를 못 쓰면 null |
+| `connection_effective_type` | `navigator.connection.effectiveType`(`slow-2g`, `2g`, `3g`, `4g`). 지원하지 않으면 null                |
+| `connection_downlink`       | `navigator.connection.downlink`(Mbps). 지원하지 않으면 null                                            |
+| `connection_rtt`            | `navigator.connection.rtt`(ms). 지원하지 않으면 null                                                   |
+
+사용자 입력, 주소, 매물 번호, 좌표는 싣지 않는다. Safari와 iOS 앱 WebView는 `navigator.connection`이 없어 회선 속성이 null이다.
 
 ## 검증
 

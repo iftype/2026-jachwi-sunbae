@@ -23,6 +23,8 @@ const RecordGroupList = ({ records, onOpen, onNotice, className }: Props) => (
         <PropertyCard
           property={record.summary}
           returnTo={RECORDS_PATH}
+          // 매물 하나를 고른 카드에만 로드뷰를 덮는다. 겹친 매물 여러 장은 목록이라 집 그림 그대로 둔다.
+          showRoadview={records.length === 1}
           onOpen={onOpen === undefined ? undefined : () => onOpen(record.id)}
           actions={<RecordCardMenu propertyId={Number(record.id)} propertyName={record.name} onDone={onNotice} />}
         />
@@ -35,6 +37,8 @@ const styles = {
   items: css`
     label: RecordGroupList-items;
     display: grid;
+    /* 칸 폭을 시트 폭에 묶는다. 기본(auto) 칸은 긴 매물 이름의 한 줄 폭만큼 넓어져 카드가 시트 밖으로 넘치고, 시트가 옆으로도 끌렸다. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.5rem;
     margin: 0;
     padding: 0;

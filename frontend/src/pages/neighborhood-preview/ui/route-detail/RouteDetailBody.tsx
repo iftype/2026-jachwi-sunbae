@@ -1,5 +1,6 @@
 import { css } from '@emotion/css';
 
+import { formatTransactionCount } from '@/features/map/api/commuteApi';
 import ExplorationRecordAction from '@/features/onboarding/ui/exploration-record-action/ExplorationRecordAction';
 
 import type { NeighborhoodPreviewContext } from '../../hooks/useNeighborhoodPreview';
@@ -18,7 +19,14 @@ const RouteDetailBody = ({ preview, area }: Props) => (
     <div className={styles.top}>
       <section className={styles.rent} aria-label="월세 시세">
         <span>월세 시세</span>
-        {area.rent ? <strong>{formatRentPair(area.rent)}</strong> : <strong>거래가 적어 시세를 내지 않았어요</strong>}
+        {area.rent ? (
+          <>
+            <strong>{formatRentPair(area.rent)}</strong>
+            <small>거래 {formatTransactionCount(area.rent.transactionCount)}</small>
+          </>
+        ) : (
+          <strong>거래가 적어 시세를 내지 않았어요</strong>
+        )}
       </section>
       <ListingLink areaName={area.name} center={area.center} onOpen={preview.openListing} />
     </div>

@@ -94,6 +94,7 @@ import * as shared from '../MapPage.styles';
 - 페이지가 커지면 JSX를 통째로 옮기지 말고, 함께 바뀌는 상태를 `pages/<page>/hooks`의 Hook으로 먼저 묶습니다. Hook은 setter나 ref 대신 `selectRadius`, `enter`, `cancel`처럼 의도가 드러나는 함수를 반환합니다.
 - 페이지는 Hook과 화면 영역 컴포넌트를 직접 조립합니다. props를 그대로 넘기기만 하는 중간 컴포넌트는 만들지 않습니다.
 - 지도 Hook은 `moveToCoordinate`, `openSearch`, `expandSheet`처럼 동작을 공개합니다. 비동기 실패 시 최신 매물 좌표는 `getFallbackCoordinate`로 읽고 데이터 ref는 Hook 내부에 둡니다. DOM 연결에 필요한 시트 ref는 예외로 노출합니다.
+- `useEffect`, `useLayoutEffect`와 타이머(`setTimeout`, `setInterval`)는 제품 코드에서 바로 쓰지 않습니다. 파생 값은 렌더 중에 계산하고, 사용자 동작은 이벤트 핸들러에서, 서버 상태는 React Query로, 외부 구독은 `useSyncExternalStore`로 다룹니다. 시간 지연과 외부 SDK 연결처럼 꼭 필요한 effect는 `shared/lib/hooks`의 이름 있는 공용 훅으로 만듭니다. ESLint가 막고, 규칙 이전부터 있던 파일은 `eslint.legacy-effects.mjs`에 모아 둡니다. 고친 파일은 그 목록에서 뺍니다.
 
 ```tsx
 type PostCardProps = {
@@ -184,7 +185,7 @@ const DesignHomePage = () => (useIsDesktop() ? <HomeDesktopPage /> : <HomeMobile
 - 페이지 전체를 조회 결과로 그릴 때는 `shared/ui/query-state/QueryState`로 로딩·오류 화면을 맡깁니다. 오류 안내는 `describePropertyLoadError`, `describeChecklistLoadError`처럼 소유 기능의 `api`에서 만듭니다. 기다리는 동안 로딩을 늦추지 않고 바로 보여 주며, 화면 뼈대가 있으면 `skeleton`으로 넘겨 로딩 문구 대신 뼈대를 그립니다.
 - 지연 로딩(`DelayedFallback`, `useDelayedLoading`)은 이미 화면에 남아 있는 요소 안에서 짧은 로딩이 번쩍이지 않게 할 때만 씁니다. 페이지를 바꾸거나 새로 여는 로딩(라우트 대체 화면, 페이지 전체 조회)에는 남겨 둘 내용이 없어 늦추면 빈 화면만 길어지므로 쓰지 않습니다.
 - 남아 있는 화면의 일부만 불러올 때는 `shared/ui/delayed-fallback/DelayedFallback`으로 감쌉니다. 300ms 안에 끝나면 로딩 UI 없이 빈자리(`placeholder`)만 두었다가 바로 내용을 보여 주고, 그보다 길어지면 `fallback`을 띄워 최소 250ms는 남깁니다. 오류 처리는 맡지 않습니다. 감싸기 어려운 곳(지도 위 안내, 사진 등)은 같은 규칙의 `useDelayedLoading`을 씁니다. 같은 자리라도 처음 열어 보여 줄 내용이 없을 때는 늦추지 않습니다. 예: 저렴한 한 끼 식당 탭의 첫 목록
-- 공용 `Button`의 `isLoading`은 켜지는 즉시 두 번째 클릭을 막고 `aria-busy`를 달지만, 스피너와 문구, 비활성 모양은 300ms가 지나야 보여 줍니다. 라우트 Suspense 대체 화면(`RouteLoading`)은 늦추지 않고 바로 보여 주고, 뼈대가 있는 경로는 그 뼈대를 대체 화면으로 넘깁니다.
+- 공용 `Button`의 `isLoading`은 켜지는 즉시 두 번째 클릭을 막고 `aria-busy`를 달지만, 스피너와 문구, 비활성 모양은 300ms가 지나야 보여 줍니다. 그래서 `{isPending ? '저장 중…' : '저장'}`처럼 글자를 직접 바꾸거나 `disabled={isPending}`을 함께 걸지 않고 `isLoading`과 `loadingLabel`에 맡깁니다. 공용 `Button`이 아닌 버튼이나 저장 중 안내 줄은 `useDelayedLoading`으로 같은 규칙을 씁니다. 라우트 Suspense 대체 화면(`RouteLoading`)은 늦추지 않고 바로 보여 주고, 뼈대가 있는 경로는 그 뼈대를 대체 화면으로 넘깁니다.
 - 화면 뼈대는 라우트 Suspense 대체 화면과 데이터 로딩에 같은 것을 써서 뼈대에서 내용으로 한 번만 바뀌게 합니다. 라우트 대체 화면은 첫 번들(380KiB 한도)에 들어가므로, 뼈대가 무거우면 데이터 로딩에만 씁니다. 예: 체크리스트의 `ChecklistEditorSkeleton`
 - 몇 개가 올지 모르는 목록은 카드 뼈대를 두지 않습니다. 개수가 다르면 뼈대에서 내용으로 바뀔 때 칸이 펼쳐졌다 줄어듭니다. 남아 있는 화면 안의 목록이면 `DelayedFallback`을 쓰고, 아래가 크게 밀리면 데이터 전 최소 높이만 한 줄 정도로 잡습니다. 예: 홈 `RecentRooms`
 - `index.html`의 `#root`에는 JS를 받는 동안 보여 줄 CSS 앱 뼈대(`.boot-skeleton`)를 둡니다. 홈 뼈대는 실제 첫 화면과 같은 자리와 크기로 맞추고, 홈 라우트의 대체 화면(`HomePageSkeleton`)도 같은 마크업을 써서 JS를 받기 전부터 홈이 그려질 때까지 모양이 그대로 이어지게 합니다.

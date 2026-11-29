@@ -22,6 +22,7 @@ import PropertyPhotoViewer from '@/features/property/ui/property-photo-viewer/Pr
 import { LogScreen } from '@/shared/lib/analytics/logging';
 import useDocumentTitle from '@/shared/lib/hooks/useDocumentTitle';
 import useIsDesktop from '@/shared/lib/hooks/useIsDesktop';
+import useTimeout from '@/shared/lib/hooks/useTimeout';
 import { MAP_SELECT_LOCATION_PATH, PROPERTY_DETAIL_TAB_PARAM } from '@/shared/lib/navigation/appPaths';
 import useReturnNavigation from '@/shared/lib/navigation/useReturnNavigation';
 import ContentState from '@/shared/ui/content-state/ContentState';
@@ -149,11 +150,7 @@ const PropertyDetailView = ({ propertyId, detail, backTo, panel }: PropertyDetai
   const [editingField, setEditingField] = useState<PropertyEditField | null>(null);
   // 방금 저장한 항목. 그 줄 값 아래에 잠깐 `저장했어요`를 보여 응답한다.
   const [savedField, setSavedField] = useState<PropertyEditField | null>(null);
-  useEffect(() => {
-    if (savedField === null) return;
-    const timer = window.setTimeout(() => setSavedField(null), SAVED_FEEDBACK_MS);
-    return () => window.clearTimeout(timer);
-  }, [savedField]);
+  useTimeout(() => setSavedField(null), savedField === null ? null : SAVED_FEEDBACK_MS, savedField);
   const inlineEdit = {
     editingField,
     savedField,
@@ -293,6 +290,11 @@ const PropertyDetailView = ({ propertyId, detail, backTo, panel }: PropertyDetai
               propertyId={propertyId}
               propertyName={detail.name}
               photos={detail.photoPreview.photos}
+              location={
+                detail.location.latitude !== null && detail.location.longitude !== null
+                  ? { latitude: detail.location.latitude, longitude: detail.location.longitude }
+                  : null
+              }
               backTo={backTo}
               backState={returnState}
               showBackButton={false}
@@ -307,12 +309,18 @@ const PropertyDetailView = ({ propertyId, detail, backTo, panel }: PropertyDetai
                 property={detail}
                 {...inlineEdit}
                 onEditLocation={editLocation}
+                onSaveLocation={saveLocation}
                 afterAddress={
                   detail.location.latitude !== null && detail.location.longitude !== null ? (
                     <PropertyNearbyPreview
                       propertyId={propertyId}
                       latitude={detail.location.latitude}
                       longitude={detail.location.longitude}
+                      marker={{
+                        name: detail.name,
+                        monthlyRentAmount: detail.monthlyRentAmount,
+                        photo: detail.photoPreview.photos[0] ?? null,
+                      }}
                       showMap={!isDesktop}
                       isEditingLocation={isEditingLocation}
                       onSaveLocation={saveLocation}
@@ -488,6 +496,9 @@ const styles = {
     label: PropertyDetailPage-infoPanel;
     position: relative;
     z-index: 1;
+    /* 위 대표 영역의 로드뷰(WebGL)가 다시 그려질 때 겹친 둥근 모서리와 버튼이 함께 깜빡이지 않게 쌓임 맥락을 따로 둔다.
+       transform은 쓰지 않는다. 안쪽 고정 위치 요소의 기준이 바뀐다. */
+    isolation: isolate;
     margin: -2rem -1rem 0;
     padding: 1rem 1rem 1.5rem;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;

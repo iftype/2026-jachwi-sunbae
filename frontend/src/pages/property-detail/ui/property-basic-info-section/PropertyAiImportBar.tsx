@@ -41,7 +41,8 @@ const styles = {
     display: grid;
     justify-items: end;
     gap: 0.4rem;
-    margin-bottom: 0.75rem;
+    /* 아래 기본 정보 제목 줄에도 위 여백이 있어, 버튼과 제목 사이가 넓어 보이지 않게 조금만 띄운다. */
+    margin-bottom: 0.35rem;
   `,
   feedback: css`
     label: PropertyAiImportBar-feedback;

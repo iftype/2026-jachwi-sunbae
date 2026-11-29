@@ -9,7 +9,10 @@ import { COORDINATE_ACTION_Z_INDEX, COORDINATE_MENU_Z_INDEX } from '../lib/mapMa
 import { pinchLevelDelta } from '../lib/mapPinchZoom';
 import { cardFlipsBelow } from '../lib/mapRegionCardPlacement';
 import { createMapRegionLayer, READY_TIMEOUT_MS } from '../lib/mapRegionLayer';
+import { createMapRoadviewSightLayer } from '../lib/mapRoadviewSightLayer';
 import { createMapTapGuard } from '../lib/mapTapGuard';
+import { MAP_TIMING, markMapTiming } from '../lib/mapTiming';
+import { distanceMeters } from '../lib/mapViewportQuery';
 import {
   isNaverSdkAvailable,
   type LiveMap,
@@ -27,7 +30,10 @@ import * as actionStyles from '../ui/map-canvas/MapCanvas.styles';
 const EMPTY_MARKERS: NonNullable<MapCanvasProps['markers']> = [];
 const EMPTY_CIRCLES: NonNullable<MapCanvasProps['circles']> = [];
 const EMPTY_REGIONS: NonNullable<MapCanvasProps['regions']> = [];
-/** 시점 옮기기(morph 180ms)가 끝났다고 보는 최대 시간. 이 안에 목표에 못 닿은 idle은 중간 시점으로 본다. */
+/**
+ * 시점 옮기기가 끝났다고 보는 최대 시간. 가까운 곳은 `panTo`(180ms)로, 먼 곳은 바로 옮기므로 이 값 하나로 충분하다.
+ * 이 안에 목표에 못 닿은 idle은 중간 시점으로 본다.
+ */
 const VIEW_SETTLE_MS = 450;
 
 type LiveMapProps = Pick<
@@ -53,6 +59,7 @@ type LiveMapProps = Pick<
   | 'selectedRegionId'
   | 'onSelectRegion'
   | 'onHoverRegion'
+  | 'roadviewSight'
 >;
 
 /** SDK의 수명과 동기화는 이 Hook에만 두고 화면은 지도 표현만 조립한다. */
@@ -78,6 +85,7 @@ const useNaverMap = ({
   selectedRegionId = null,
   onSelectRegion,
   onHoverRegion,
+  roadviewSight = null,
 }: LiveMapProps) => {
   const config = usePublicConfig();
   const isDesktop = useIsDesktop();
@@ -105,15 +113,19 @@ const useNaverMap = ({
   const overlayReady = mapReady && renderReady;
   const canvasRef = useRef<HTMLDivElement>(null);
   const gestureActiveRef = useRef(false);
-  // 화면이 시점을 옮기는 애니메이션(morph) 도중 지도 크기를 다시 맞추면 SDK가 애니메이션을 그 자리에서 멈춘다.
+  // 화면이 시점을 옮기는 애니메이션(panTo) 도중 지도 크기를 다시 맞추면 SDK가 애니메이션을 그 자리에서 멈춘다.
   // 동네를 고르며 옆 칸이 열려 지도 폭이 바뀌면 목표 확대 단계에 못 미쳐 정류장, 부동산 마커가 뜨지 않으므로
   // 애니메이션이 끝나는 idle까지 크기 맞춤을 미룬다.
   const viewAnimatingRef = useRef(false);
   const pendingRelayoutRef = useRef<(() => void) | null>(null);
-  // 지도에 마지막으로 맞춘 칸 크기. 크기 맞춤은 크기가 달라졌을 때만 한다.
-  const relaidSizeRef = useRef('');
   // 시점을 옮기기 시작한 시각과 목표. 옮기는 도중에 오는 idle(크기 맞춤 직후 등)을 다 옮긴 것으로 받지 않는다.
-  const viewTargetRef = useRef<{ startedAt: number; latitude: number; longitude: number; level: number } | null>(null);
+  const viewTargetRef = useRef<{
+    startedAt: number;
+    settleMs: number;
+    latitude: number;
+    longitude: number;
+    level: number;
+  } | null>(null);
   const [settledVersion, setSettledVersion] = useState(0);
   const setGestureActive = (active: boolean) => {
     gestureActiveRef.current = active;
@@ -133,13 +145,21 @@ const useNaverMap = ({
     () => naverEngine(config.naverMapClientId ?? '', customStyleId),
     [config.naverMapClientId, customStyleId],
   );
-  /** 지도 칸 크기가 마지막으로 맞춘 크기와 다르면 지도를 그 크기에 맞춘다. 크기가 0이면(숨김) 건너뛴다. */
-  const relayoutIfResized = (map: LiveMap) => {
+  /** 지도 칸 크기가 지도가 알고 있는 크기와 다른지. 칸이 숨어 있으면(크기 0) 맞출 수 없으니 false다. */
+  const needsRelayout = (map: LiveMap) => {
     const container = containerRef.current;
-    if (container === null || container.clientWidth === 0 || container.clientHeight === 0) return;
-    const size = `${container.clientWidth}x${container.clientHeight}`;
-    if (size === relaidSizeRef.current) return;
-    relaidSizeRef.current = size;
+    if (container === null || container.clientWidth === 0 || container.clientHeight === 0) return false;
+    const size = engine.getSize(map);
+    return size.width !== container.clientWidth || size.height !== container.clientHeight;
+  };
+  /**
+   * 지도 칸 크기가 지도가 알고 있는 크기와 다르면 지도를 그 크기에 맞춘다. 크기가 0이면(숨김) 건너뛴다.
+   * 마지막으로 맞춘 칸 크기를 기억해 비교하지 않는다. SDK는 창 크기가 바뀔 때 스스로 칸 크기를 다시 읽어, 칸이 숨거나
+   * 문서에서 떨어져 있을 때(휴대폰 리스트 보기, 다른 탭) 주소창이 접히기만 해도 0x0으로 굳는다. 칸이 같은 크기로
+   * 돌아와도 지도는 0x0이라 타일을 왼쪽 위 몇 장만 그렸다.
+   */
+  const relayoutIfResized = (map: LiveMap) => {
+    if (!needsRelayout(map)) return;
     engine.relayout(map);
     callbackRef.current.onBoundsChange?.(engine.getBounds(map));
   };
@@ -189,9 +209,11 @@ const useNaverMap = ({
     void engine
       .load()
       .then(() => {
+        markMapTiming(MAP_TIMING.sdkReady);
         if (disposed || containerRef.current === null) return;
         map = engine.createMap(containerRef.current, initialViewRef.current.center, initialViewRef.current.level);
         mapRef.current = map;
+        markMapTiming(MAP_TIMING.mapCreated);
 
         const handleIdle = () => {
           // 앞서 미뤄 둔 확인은 이 idle이 대신한다.
@@ -208,9 +230,9 @@ const useNaverMap = ({
               Math.abs(current.longitude - target.longitude) < 0.000001 &&
               Math.abs(engine.getZoom(map) - target.level) < 0.01;
             const waited = performance.now() - target.startedAt;
-            if (!arrived && waited < VIEW_SETTLE_MS) {
+            if (!arrived && waited < target.settleMs) {
               // 이 idle 뒤로 더 오지 않을 수 있으니(목표가 지도 경계에 걸리는 등) 기다릴 시간이 지나면 다시 받는다.
-              settleTimer = window.setTimeout(handleIdle, VIEW_SETTLE_MS - waited);
+              settleTimer = window.setTimeout(handleIdle, target.settleMs - waited);
               return;
             }
             viewTargetRef.current = null;
@@ -322,8 +344,10 @@ const useNaverMap = ({
     pendingRelayoutRef.current = null;
     relayoutIfResized(map);
     viewAnimatingRef.current = true;
-    viewTargetRef.current = { startedAt: performance.now(), ...boundedCenter, level };
-    engine.animateView(map, engine.latLng(boundedCenter.latitude, boundedCenter.longitude), level);
+    const startedAt = performance.now();
+    viewTargetRef.current = { startedAt, settleMs: VIEW_SETTLE_MS, ...boundedCenter, level };
+    // 모든 코드 이동은 줄였다가 옮기고 다시 확대하지 않고 한 번에 옮긴다(가까우면 panTo, 멀면 바로).
+    engine.moveView(map, engine.latLng(boundedCenter.latitude, boundedCenter.longitude), level);
   }, [boundedCenter, engine, liveMode, mapReady, animateView, level]);
 
   useEffect(() => {
@@ -341,16 +365,7 @@ const useNaverMap = ({
       if (relayoutFrame !== null) return;
       relayoutFrame = window.requestAnimationFrame(() => {
         relayoutFrame = null;
-        const container = containerRef.current;
-        if (
-          container === null ||
-          container.clientWidth === 0 ||
-          container.clientHeight === 0 ||
-          mapRef.current !== map ||
-          !isNaverSdkAvailable()
-        )
-          return;
-        if (`${container.clientWidth}x${container.clientHeight}` === relaidSizeRef.current) return;
+        if (mapRef.current !== map || !isNaverSdkAvailable() || !needsRelayout(map)) return;
         const relayout = () => {
           if (mapRef.current !== map || !isNaverSdkAvailable()) return;
           relayoutIfResized(map);
@@ -560,6 +575,34 @@ const useNaverMap = ({
       if (regionLayerRef.current === layer) regionLayerRef.current = null;
     };
   }, [engine, liveMode, mapReady]);
+
+  const sightLayerRef = useRef<ReturnType<typeof createMapRoadviewSightLayer> | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const sdk = window.naver?.maps;
+    if (!liveMode || !mapReady || map === null || sdk == null || !isNaverSdkAvailable()) return;
+    const layer = createMapRoadviewSightLayer(map, sdk);
+    sightLayerRef.current = layer;
+    return () => {
+      if (isNaverSdkAvailable()) layer.dispose();
+      if (sightLayerRef.current === layer) sightLayerRef.current = null;
+    };
+  }, [engine, liveMode, mapReady]);
+
+  // 로드뷰를 끌어 돌리면 시야가 한 프레임에 한 번쯤 바뀐다. 그때마다 부채꼴의 꼭짓점만 바꾼다.
+  useEffect(() => {
+    const map = mapRef.current;
+    const width = containerRef.current?.clientWidth ?? 0;
+    if (map === null || !isNaverSdkAvailable()) return;
+    const bounds = engine.getBounds(map);
+    const middle = (bounds.north + bounds.south) / 2;
+    const metersPerPixel =
+      width > 0
+        ? distanceMeters({ latitude: middle, longitude: bounds.west }, { latitude: middle, longitude: bounds.east }) /
+          width
+        : 0;
+    sightLayerRef.current?.sync(roadviewSight, metersPerPixel);
+  }, [engine, roadviewSight, level, mapReady, settledVersion]);
 
   useEffect(() => {
     regionLayerRef.current?.sync(regions, selectedRegionId, isDesktop ? 'full' : 'chip');

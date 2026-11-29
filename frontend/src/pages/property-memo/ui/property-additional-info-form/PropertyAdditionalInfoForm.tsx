@@ -1,5 +1,5 @@
 import { css } from '@emotion/css';
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 
 import type { AdditionalEditField } from '@/pages/property-detail/model/editField';
 import { useUpdateProperty } from '@/features/property/api/usePropertyMutations';
@@ -12,6 +12,7 @@ import {
 import type { PropertyDetail, RoomOption, UtilityOption } from '@/features/property/model/Property';
 import { MAINTENANCE_OPTIONS, PROPERTY_OPTIONS } from '@/features/property/model/propertyOptions';
 import MoneyField from '@/features/property/ui/money-field/MoneyField';
+import useDelayedLoading from '@/shared/lib/hooks/useDelayedLoading';
 import useOutsideInteraction from '@/shared/lib/hooks/useOutsideInteraction';
 import BottomActionArea from '@/shared/ui/bottom-action-area/BottomActionArea';
 import { Button } from '@/shared/ui/button/Button';
@@ -74,6 +75,8 @@ const PropertyAdditionalInfoForm = ({
   const [initialValues] = useState(() => toValues(property));
   const [values, setValues] = useState(initialValues);
   const isInline = layout === 'inline';
+  // 고치던 값이 그대로 보이므로, 빨리 끝난 저장에는 저장 중 문구를 띄우지 않는다.
+  const isSavingVisible = useDelayedLoading(updateProperty.isPending);
   const formRef = useRef<HTMLFormElement>(null);
   useOutsideInteraction({
     ref: formRef,
@@ -81,9 +84,13 @@ const PropertyAdditionalInfoForm = ({
     onOutside: () => formRef.current?.requestSubmit(),
   });
   // 줄 안에서 열면 첫 입력(선택지면 첫 버튼)으로 포커스를 옮긴다. 그래야 다른 곳을 누를 때 떠난 것으로 보고 저장한다.
-  useEffect(() => {
-    if (isInline) formRef.current?.querySelector<HTMLElement>('input, button:not([hidden]), textarea')?.focus();
-  }, [isInline]);
+  const attachForm = useCallback(
+    (form: HTMLFormElement | null) => {
+      formRef.current = form;
+      if (isInline) form?.querySelector<HTMLElement>('input, button:not([hidden]), textarea')?.focus();
+    },
+    [isInline],
+  );
   const shows = (target: AdditionalEditField) => field === undefined || field === target;
 
   const setValue = <K extends keyof AdditionalInfoValues>(key: K, value: AdditionalInfoValues[K]) =>
@@ -103,7 +110,7 @@ const PropertyAdditionalInfoForm = ({
 
   return (
     <form
-      ref={formRef}
+      ref={attachForm}
       className={styles.form}
       data-layout={layout}
       onKeyDown={cancelOnEscape}
@@ -245,7 +252,7 @@ const PropertyAdditionalInfoForm = ({
       ) : (
         // 떠나면 저장하므로 버튼 없이 저장 중임만 알린다. 엔터로 보내는 숨은 제출 버튼을 둔다.
         <>
-          {updateProperty.isPending && (
+          {isSavingVisible && (
             <p className={styles.status} role="status">
               저장 중…
             </p>

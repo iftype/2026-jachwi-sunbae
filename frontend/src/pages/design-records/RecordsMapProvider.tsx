@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { centerWithInsets } from '@/features/map/lib/mapCamera';
 import type { MapCoordinate } from '@/features/map/lib/mapLocation';
 import type { MapAddress } from '@/features/map/model/Map';
+import useEscapeKey from '@/shared/lib/hooks/useEscapeKey';
 import useIsDesktop from '@/shared/lib/hooks/useIsDesktop';
 import {
   NEIGHBORHOODS_PATH,
@@ -30,16 +31,26 @@ type RecordsMapController = {
 };
 const Context = createContext<RecordsMapController | null>(null);
 export const useRecordsMapController = () => useContext(Context);
-export const RecordsMapProvider = ({ children }: { children: ReactNode }) => {
+export const RecordsMapProvider = ({
+  children,
+  startsWithMapView = false,
+}: {
+  children: ReactNode;
+  /** 지도가 다른 탭에 다녀와 보던 시점으로 다시 그려지면 true. 첫 기록 자리로 옮기지 않는다. */
+  startsWithMapView?: boolean;
+}) => {
   const isDesktop = useIsDesktop();
   const pageRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const params = useParams();
   const { pathname } = useLocation();
   const [interactionLevel, setInteractionLevel] = useState<number | undefined>();
-  useEffect(() => {
+  // 동네 찾기 밖으로 주소가 바뀌면 그곳에서 쓰던 확대 단계를 지운다.
+  const [levelPath, setLevelPath] = useState(pathname);
+  if (levelPath !== pathname) {
+    setLevelPath(pathname);
     if (!pathname.startsWith(NEIGHBORHOODS_PATH)) setInteractionLevel(undefined);
-  }, [pathname]);
+  }
   const [lastPropertyId, setLastPropertyId] = useState<string | null>(params.propertyId ?? null);
   const [lastRecordPath, setLastRecordPath] = useState(pathname);
   if ((pathname === RECORDS_PATH || pathname.startsWith(`${PROPERTIES_PATH}/`)) && pathname !== lastRecordPath) {
@@ -70,15 +81,18 @@ export const RecordsMapProvider = ({ children }: { children: ReactNode }) => {
       bottom: 60,
     });
   };
-  const records = useRecords({
-    selectedId: lastPropertyId,
-    focusCenter: centerBesidePanels,
-    setSelectedId: (id) => {
-      setLastPropertyId(id);
-      if (isDesktop && (id !== null || !pathname.startsWith(NEIGHBORHOODS_PATH)))
-        navigate(id === null ? RECORDS_PATH : propertyDetailPath(id));
+  const records = useRecords(
+    {
+      selectedId: lastPropertyId,
+      focusCenter: centerBesidePanels,
+      setSelectedId: (id) => {
+        setLastPropertyId(id);
+        if (isDesktop && (id !== null || !pathname.startsWith(NEIGHBORHOODS_PATH)))
+          navigate(id === null ? RECORDS_PATH : propertyDetailPath(id));
+      },
     },
-  });
+    startsWithMapView,
+  );
   const [creatingAt, setCreatingAt] = useState<MapAddress | null>(null);
   const quickCreate = useQuickCreateProperty({
     onCreated: (id, location) => {
@@ -111,15 +125,7 @@ export const RecordsMapProvider = ({ children }: { children: ReactNode }) => {
       quickCreate.create(location);
     },
   });
-  useEffect(() => {
-    const cancel = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        layers.cancelPlacement();
-      }
-    };
-    window.addEventListener('keydown', cancel);
-    return () => window.removeEventListener('keydown', cancel);
-  }, [layers]);
+  useEscapeKey(() => layers.cancelPlacement());
   return (
     <Context.Provider value={{ records, layers, setInteractionLevel, centerBesidePanels }}>
       <div ref={pageRef} style={{ height: '100%' }}>
