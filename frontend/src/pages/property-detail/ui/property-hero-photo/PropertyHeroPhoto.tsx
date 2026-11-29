@@ -56,8 +56,9 @@ const PropertyHeroPhoto = ({
         <div className={`${styles.button} ${styles.emptyButton}`}>
           <PropertyPlaceholderPhoto className={styles.photo} alt="기본 매물 이미지" />
           {location !== null && (
+            // 다른 매물로 넘기면(같은 자리라도) 새로 붙여 처음 촬영 지점과 매물 쪽 시야에서 다시 시작한다.
             <PropertyRoadview
-              key={`${location.latitude},${location.longitude}`}
+              key={`${propertyId}:${location.latitude},${location.longitude}`}
               latitude={location.latitude}
               longitude={location.longitude}
             />
