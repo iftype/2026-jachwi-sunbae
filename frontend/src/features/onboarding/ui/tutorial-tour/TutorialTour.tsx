@@ -32,11 +32,27 @@ const EDGE = 16;
 
 type CardPlacement = { top?: number; bottom?: number; left?: number };
 
-/** 가리킨 요소를 가리지 않는 쪽에 카드를 둔다. 위아래 모두 좁으면(지도처럼 큰 요소) 화면 아래에 띄운다. */
+/** 데스크탑 카드 폭(24rem)과 같은 값(px). 옆에 둘 자리가 있는지 잴 때 쓴다. */
+const DESKTOP_CARD_WIDTH = 384;
+/** 데스크탑에서 카드를 옆에 둘 때 화면 아래로 넘치지 않게 남길 높이(px). */
+const DESKTOP_CARD_HEIGHT = 220;
+
+/**
+ * 가리킨 요소와 그 아래 펼쳐지는 목록(검색 결과 등)을 가리지 않는 쪽에 카드를 둔다.
+ * 데스크탑은 오른쪽에 자리가 있으면 옆에 두고, 아니면 아래나 위에 둔다. 위아래 모두 좁으면(지도처럼 큰 요소) 화면 아래에 띄운다.
+ */
 const placeCard = (rect: ElementRect | null, isDesktop: boolean): CardPlacement => {
   if (rect === null) return { bottom: EDGE + 72 };
   const viewportHeight = window.innerHeight;
-  const left = isDesktop ? Math.max(EDGE, Math.min(rect.left, window.innerWidth - 384 - EDGE)) : undefined;
+  const right = rect.left + rect.width;
+  if (isDesktop && window.innerWidth - right >= DESKTOP_CARD_WIDTH + EDGE * 2)
+    return {
+      top: Math.max(EDGE, Math.min(rect.top, viewportHeight - DESKTOP_CARD_HEIGHT - EDGE)),
+      left: right + SPOTLIGHT_GAP + 12,
+    };
+  const left = isDesktop
+    ? Math.max(EDGE, Math.min(rect.left, window.innerWidth - DESKTOP_CARD_WIDTH - EDGE))
+    : undefined;
   if (viewportHeight - (rect.top + rect.height) >= CARD_ROOM)
     return { top: rect.top + rect.height + SPOTLIGHT_GAP + 10, left };
   if (rect.top >= CARD_ROOM) return { bottom: viewportHeight - rect.top + SPOTLIGHT_GAP + 10, left };
