@@ -105,26 +105,53 @@ it('촬영 지점이 너무 멀면 돌리지 않고 없다고 알린다', () => 
   expect(onResult).toHaveBeenCalledWith({ status: 'none' });
 });
 
-it('다른 촬영 지점으로 옮겨 가면 보던 방향 그대로 처음 지점으로 되돌린다', () => {
-  mountNaverRoadview(document.createElement('div'), target, vi.fn());
+it('길 따라 다른 촬영 지점으로 옮겨 가도 되돌리지 않고, 새 지점과 촬영일을 한 프레임에 한 번 알린다', () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  const onView = vi.fn();
+  mountNaverRoadview(document.createElement('div'), target, vi.fn(), onView);
   panorama.moveTo({ panoId: 'A', coord: at(37.4997, 127) });
   emit('pano_changed');
-  panorama.moveTo({ panoId: 'B', coord: at(37.4995, 127) });
+  panorama.moveTo({ panoId: 'B', coord: at(37.4995, 127.0002), photodate: '2023-09-12 11:00:00' });
   emit('pano_changed');
-  expect(panorama.setPanoIdWithPov).toHaveBeenCalledWith('A', { pan: 10, tilt: 0, fov: 100 });
+  emit('pov_changed');
+  expect(panorama.setPanoIdWithPov).not.toHaveBeenCalled();
+  expect(frames).toHaveLength(1);
+  frames[0](0);
+  expect(onView).toHaveBeenCalledTimes(1);
+  expect(onView).toHaveBeenCalledWith({
+    pov: { pan: 10, tilt: 0, fov: 100 },
+    shot: { latitude: 37.4995, longitude: 127.0002 },
+    photoDate: '2023년 9월',
+    isAnchor: false,
+  });
+  vi.unstubAllGlobals();
 });
 
-it('로드뷰 안의 누름은 SDK에 닿지 않고, 정리하면 SDK 칸과 구독을 걷는다', () => {
+it('옮겨 간 뒤 매물 앞으로 되돌리면 처음 지점에서 매물 쪽을 바라본다', () => {
+  const mounted = mountNaverRoadview(document.createElement('div'), target, vi.fn());
+  panorama.moveTo({ panoId: 'A', coord: at(37.4997, 127) });
+  emit('pano_changed');
+  const initial = panorama.setPov.mock.calls[0][0];
+  panorama.moveTo({ panoId: 'B', coord: at(37.4995, 127) });
+  emit('pano_changed');
+
+  mounted.resetView();
+  expect(panorama.setPanoIdWithPov).toHaveBeenCalledWith('A', initial);
+});
+
+it('로드뷰 안의 누름은 SDK에 그대로 닿고, 정리하면 SDK 칸과 구독을 걷는다', () => {
   const container = document.createElement('div');
   document.body.append(container);
   const { dispose } = mountNaverRoadview(container, target, vi.fn());
   const view = container.querySelector<HTMLElement>('[data-panorama]');
-  expect(view).not.toBeNull();
+  if (view === null) throw new Error('로드뷰 칸이 없다');
   const sdkClick = vi.fn();
-  view!.addEventListener('click', sdkClick);
-  view!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-  view!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-  expect(sdkClick).not.toHaveBeenCalled();
+  view.addEventListener('click', sdkClick);
+  view.addEventListener('dblclick', sdkClick);
+  view.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  view.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  expect(sdkClick).toHaveBeenCalledTimes(2);
 
   dispose();
   expect(container.querySelector('[data-panorama]')).toBeNull();
@@ -160,11 +187,11 @@ it('기본 SDK가 있으면 로드뷰 서브모듈만 한 번 붙이고, 실패�
   await expect(loading).resolves.toBeUndefined();
 });
 
-it('끌어 돌린 시야는 한 프레임에 한 번만 알리고, 처음 방향으로 되돌릴 수 있다', () => {
+it('끌어 돌린 시야는 한 프레임에 한 번만 알리고, 같은 지점에서는 매물 쪽 시야로만 되돌린다', () => {
   const frames: FrameRequestCallback[] = [];
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
-  const onPov = vi.fn();
-  const mounted = mountNaverRoadview(document.createElement('div'), target, vi.fn(), onPov);
+  const onView = vi.fn();
+  const mounted = mountNaverRoadview(document.createElement('div'), target, vi.fn(), onView);
   panorama.moveTo({ panoId: 'A', coord: at(37.4997, 127) });
   emit('pano_changed');
   const initial = panorama.setPov.mock.calls[0][0];
@@ -174,11 +201,12 @@ it('끌어 돌린 시야는 한 프레임에 한 번만 알리고, 처음 방향
   emit('pov_changed');
   expect(frames).toHaveLength(1);
   frames[0](0);
-  expect(onPov).toHaveBeenCalledTimes(1);
-  expect(onPov).toHaveBeenCalledWith({ pan: 10, tilt: 0, fov: 100 });
+  expect(onView).toHaveBeenCalledTimes(1);
+  expect(onView).toHaveBeenCalledWith(expect.objectContaining({ pov: { pan: 10, tilt: 0, fov: 100 }, isAnchor: true }));
 
-  mounted.resetPov();
+  mounted.resetView();
   expect(panorama.setPov).toHaveBeenLastCalledWith(initial);
+  expect(panorama.setPanoIdWithPov).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
 

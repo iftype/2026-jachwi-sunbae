@@ -10,7 +10,8 @@ type PropertyRoadviewProps = {
 };
 
 /**
- * 사진 없는 매물의 대표 이미지 위에 덮는 로드뷰. 매물 자리에서 가장 가까운 촬영 지점에서 매물 쪽을 바라보고, 끌어서 그 자리만 둘러본다.
+ * 사진 없는 매물의 대표 이미지 위에 덮는 로드뷰. 매물 자리에서 가장 가까운 촬영 지점에서 매물 쪽을 바라본다.
+ * 끌어서 둘러보고, 길 위 화살표나 바닥을 눌러 길 따라 옮겨 갈 수 있다. 촬영일과 매물까지 거리는 지금 보는 지점 기준이다.
  * 찾기 전이나 로드뷰가 없는 자리, 불러오지 못했을 때는 아무것도 그리지 않아 아래 기본 이미지가 그대로 보인다.
  * 로드뷰 서브모듈은 이 칸이 화면 가까이 올 때만 받는다. 데모 지도에서는 받지 않는다.
  * 자리가 바뀌면 다시 찾도록 부르는 쪽에서 좌표를 key로 준다.
@@ -37,11 +38,16 @@ const PropertyRoadview = ({ latitude, longitude }: PropertyRoadviewProps) => {
           <span>{`매물에서 약 ${Math.round(state.distanceMeters)}m`}</span>
         </span>
       )}
-      {/* 끌어서 처음 시야(매물 쪽)에서 벗어났을 때만 보인다. */}
+      {/* 처음 촬영 지점에서 옮겨 갔거나 시야를 돌렸을 때만 보인다. */}
       {isReady && isAway && (
-        <button className={styles.reset} type="button" aria-label="로드뷰를 처음 방향으로 되돌리기" onClick={resetView}>
+        <button
+          className={styles.reset}
+          type="button"
+          aria-label="로드뷰를 처음 촬영 지점의 매물 앞으로 되돌리기"
+          onClick={resetView}
+        >
           <Icon name="refresh" size={14} />
-          처음 방향
+          매물 앞으로
         </button>
       )}
     </div>
@@ -54,7 +60,7 @@ const styles = {
     label: PropertyRoadview-layer;
     position: absolute;
     inset: 0;
-    /* 로드뷰는 끄는 동안 계속 다시 그린다. 이 칸만 따로 합성하고 그림이 칸 밖으로 번지지 않게 해 아래 상세 칸을 건드리지 않는다. */
+    /* 로드뷰는 끌거나 옮겨 가는 동안 계속 다시 그린다. 이 칸만 따로 합성하고 그림이 칸 밖으로 번지지 않게 해 아래 상세 칸을 건드리지 않는다. */
     contain: paint;
     transform: translateZ(0);
     opacity: 0;
@@ -74,7 +80,7 @@ const styles = {
     cursor: grab;
   `,
 
-  /* 끌어서 돌렸을 때 바로 눈에 띄게 로드뷰 안 가운데 위에 띄운다. 위 오른쪽은 NAVER 로고 자리다. */
+  /* 돌리거나 옮겨 갔을 때 바로 눈에 띄게 로드뷰 안 가운데 위에 띄운다. 위 오른쪽은 NAVER 로고 자리다. */
   reset: css`
     label: PropertyRoadview-reset;
     position: absolute;
