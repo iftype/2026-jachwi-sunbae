@@ -290,6 +290,11 @@ const PropertyDetailView = ({ propertyId, detail, backTo, panel }: PropertyDetai
               propertyId={propertyId}
               propertyName={detail.name}
               photos={detail.photoPreview.photos}
+              location={
+                detail.location.latitude !== null && detail.location.longitude !== null
+                  ? { latitude: detail.location.latitude, longitude: detail.location.longitude }
+                  : null
+              }
               backTo={backTo}
               backState={returnState}
               showBackButton={false}

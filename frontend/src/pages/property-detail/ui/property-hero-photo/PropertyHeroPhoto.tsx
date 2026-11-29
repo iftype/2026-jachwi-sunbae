@@ -7,10 +7,14 @@ import AuthenticatedPhoto from '@/features/property/ui/authenticated-photo/Authe
 import PropertyPlaceholderPhoto from '@/features/property/ui/property-placeholder-photo/PropertyPlaceholderPhoto';
 import Icon from '@/shared/ui/icon/Icon';
 
+import PropertyRoadview from '../property-roadview/PropertyRoadview';
+
 type PropertyHeroPhotoProps = {
   propertyId: number;
   propertyName: string;
   photos: PropertyPhotoPreview[];
+  /** 매물 자리. 사진이 없으면 이 자리의 로드뷰를 기본 이미지 위에 띄운다. 로드뷰가 없으면 기본 이미지가 그대로 보인다. */
+  location?: { latitude: number; longitude: number } | null;
   backTo: string;
   backState?: unknown;
   showBackButton?: boolean;
@@ -21,6 +25,7 @@ const PropertyHeroPhoto = ({
   propertyId,
   propertyName,
   photos,
+  location = null,
   backTo,
   backState,
   showBackButton = true,
@@ -43,9 +48,16 @@ const PropertyHeroPhoto = ({
         />
       </button>
     ) : (
-      // 사진이 없을 때는 기본 이미지만 보인다. 사진 추가 버튼은 일단 두지 않는다.
+      // 사진이 없으면 매물 자리의 로드뷰를 보인다. 로드뷰가 없거나 불러오는 동안은 기본 이미지가 보인다. 사진 추가 버튼은 일단 두지 않는다.
       <div className={`${styles.button} ${styles.emptyButton}`}>
         <PropertyPlaceholderPhoto className={styles.photo} alt="기본 매물 이미지" />
+        {location !== null && (
+          <PropertyRoadview
+            key={`${location.latitude},${location.longitude}`}
+            latitude={location.latitude}
+            longitude={location.longitude}
+          />
+        )}
       </div>
     )}
     {showBackButton && (
