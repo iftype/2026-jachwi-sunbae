@@ -284,7 +284,7 @@ const useNeighborhoodPreview = () => {
   };
   /**
    * 내 기록의 동네 찾기 첫 안내(배너, 칩)로 들어올 때만 쓰는 예외. 그 밖에서는 지도 확대 단계를 바꾸지 않는다.
-   * 첫 안내 말풍선 자리로 옮기고 `FIRST_TIP_FOCUS_LEVEL`까지 확대한다. 이미 더 가까이 보고 있으면 단계는 그대로 둔다.
+   * 지도 가운데로 옮기고 `FIRST_TIP_FOCUS_LEVEL`까지 확대한다. 이미 더 가까이 보고 있으면 단계는 그대로 둔다.
    */
   const focusFirstTip = (point: { latitude: number; longitude: number }) =>
     moveMapView({

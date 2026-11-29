@@ -1,10 +1,9 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 새 체크리스트: 체크리스트 관리(/checklists)의 `새 체크리스트`로 /checklists/new 에 들어가 제공 항목 둘을 골라 저장한다.
 // 저장 요청이 성공하고, 내 체크리스트가 하나 늘어야 한다.
 test('새 체크리스트: 제공 항목 둘을 골라 저장한다', async ({ page, shot }) => {
   await page.goto('/checklists');
-  await dismissGuide(page);
   await expect(page.getByRole('heading', { name: /내 체크리스트 2개/ })).toBeVisible();
   await page.getByRole('link', { name: '새 체크리스트' }).click();
 

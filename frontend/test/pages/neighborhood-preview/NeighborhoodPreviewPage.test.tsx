@@ -55,11 +55,6 @@ vi.mock('@/features/map/ui/map-canvas/MapCanvas', async () => {
           {JSON.stringify(props.regions?.find((region) => region.id === props.selectedRegionId)?.polygons ?? [])}
         </output>
         <output aria-label="지도 스타일">{props.customStyleId}</output>
-        <output aria-label="지도 안내">{props.tip?.message ?? ''}</output>
-        <output aria-label="지도 안내 좌표">
-          {props.tip ? JSON.stringify({ latitude: props.tip.latitude, longitude: props.tip.longitude }) : ''}
-        </output>
-        {props.tip && <button onClick={props.tip.onInteract}>지도 안내 닫기</button>}
         {props.coordinateAction && (
           <button onClick={props.coordinateAction.onClick} disabled={props.coordinateAction.disabled}>
             {props.coordinateAction.label}
@@ -146,8 +141,6 @@ vi.mock('@/features/map/ui/map-canvas/MapCanvas', async () => {
 });
 beforeEach(() => {
   mapMounts.count = 0;
-  // 첫 안내(말풍선)를 이미 봤다는 기록이 다음 테스트로 새지 않게 비운다.
-  localStorage.removeItem('jachwi:neighborhood-map-tip-seen');
   vi.mocked(trackPostHogEvent).mockClear();
   vi.mocked(readGeolocationPermission).mockResolvedValue('prompt');
   vi.mocked(requestCurrentMapLocation).mockReset();
@@ -555,7 +548,6 @@ it('현재 위치 조회 실패 시 지도에서 직접 찍을 수 있다', asyn
   await waitFor(() => expect(requestCurrentMapLocation).toHaveBeenCalled());
   await choosePoint();
   expect(screen.getByRole('button', { name: '통근 40분 이내' })).toBeInTheDocument();
-  expect(screen.getByLabelText('지도 안내')).toBeEmptyDOMElement();
 });
 it('주소 검색 결과를 고르면 확대 단계는 그대로 두고 범위 밖이면 중심만 그 자리로 옮긴다', async () => {
   const viewport = useDesktopViewport();
@@ -619,7 +611,6 @@ it('지도에서 찍으면 시점을 옮기지 않아 누른 자리에 핀이 �
   expect(card.getByRole('button', { name: '통근 40분 이내' })).toBeInTheDocument();
   expect(card.getByRole('button', { name: '환승 1회 이하' })).toBeInTheDocument();
   expect(card.getByRole('button', { name: '월세 전체' })).toBeInTheDocument();
-  expect(screen.getByLabelText('지도 안내')).toBeEmptyDOMElement();
   expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   // 핀은 선택된 출퇴근 장소를 표시한다.
   expect(JSON.parse(screen.getByLabelText('목적지 좌표').textContent ?? '[]')).toEqual([
@@ -685,19 +676,10 @@ it('지도에서 선택을 켜면 안내 띠가 뜨고, 취소하면 사라지�
   await user.click(screen.getByRole('button', { name: '취소' }));
   expect(screen.queryByText('지도에서 출퇴근 장소를 눌러 주세요')).not.toBeInTheDocument();
 });
-it('출퇴근 장소 안내는 지도 좌표에 붙는 말풍선으로 띄우고, 지도를 누르거나 끌면 닫아 다시 띄우지 않는다', async () => {
-  show(true);
-  expect(screen.getByLabelText('지도 안내')).toHaveTextContent('지도를 눌러 출퇴근 장소를 골라요');
-  await userEvent.click(screen.getByRole('button', { name: '지도 안내 닫기' }));
-  expect(screen.getByLabelText('지도 안내')).toBeEmptyDOMElement();
-  // 봤음이 저장돼 다시 열어도 뜨지 않는다.
-  expect(localStorage.getItem('jachwi:neighborhood-map-tip-seen')).toBe('true');
-});
-it('선택 모드에서는 말풍선 대신 안내 띠만 두고, 지도를 누르면 출퇴근 장소로 쓴다', async () => {
+it('선택 모드에서는 안내 띠를 두고, 지도를 누르면 출퇴근 장소로 쓴다', async () => {
   show(true);
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /^지도에서 (목적지 )?선택$/ }));
-  expect(screen.getByLabelText('지도 안내')).toBeEmptyDOMElement();
   await user.click(screen.getByRole('button', { name: '지도에서 위치 찍기' }));
   expect(screen.getByLabelText('목적지 좌표')).toHaveTextContent('37.4');
   expect(screen.queryByText('지도에서 출퇴근 장소를 눌러 주세요')).not.toBeInTheDocument();
@@ -1656,7 +1638,7 @@ it('데스크탑 결과에서 바꾸기나 지도에서 선택을 눌러도 보�
   }
 });
 it.each([false, true])(
-  '첫 안내(배너, 칩)로 들어오면 한 번만 첫 안내 말풍선 자리로 옮겨 확대하고, 다른 입구는 보던 지도를 그대로 둔다 (데스크탑: %s)',
+  '첫 안내(배너, 칩)로 들어오면 한 번만 지도 가운데로 옮겨 확대하고, 다른 입구는 보던 지도를 그대로 둔다 (데스크탑: %s)',
   async (isDesktop) => {
     const viewport = isDesktop ? useDesktopViewport() : null;
     try {
@@ -1664,15 +1646,11 @@ it.each([false, true])(
       // 다른 입구로 들어오면 첫 화면 단계(5) 그대로다.
       const before = mapView();
       expect(before.level).toBe(5);
-      const tipAnchor = JSON.parse(screen.getByLabelText('지도 안내 좌표').textContent ?? '{}') as {
-        latitude: number;
-        longitude: number;
-      };
       plain.unmount();
       show(false, [{ pathname: '/neighborhoods', state: { fromFirstPrompt: true } }]);
-      // 두 단계 가까이 다가가고, 말풍선이 붙은 자리가 지도 가운데가 된다.
+      // 두 단계 가까이 다가가고, 보던 지도 가운데를 그대로 가운데로 둔다.
       await waitFor(() => expect(mapView().level).toBe(before.level - 2));
-      expect(mapView().center).toEqual(tipAnchor);
+      expect(mapView().center).toEqual(before.center);
       // 한 번만 옮긴다. 그 뒤 사용자가 지도를 움직이면(단계 7) 다시 그려도 끌어오지 않는다.
       const user = userEvent.setup();
       await user.click(screen.getByRole('button', { name: '화면 범위 알림' }));

@@ -466,12 +466,10 @@ const SCENARIO_RUNNERS = {
       await page.locator('button', { hasText: '세종대로' }).first().click({ timeout: timeoutMs });
       await page.waitForURL(/view=map/, { timeout: timeoutMs });
       const picked = await page.evaluate(() => performance.now());
-      // 고른 주소로 옮긴 지도가 그려지기를 기다린 뒤, 처음 쓰는 사람용 안내가 있으면 닫고, 검색 핀 왼쪽 아래(가운데의 핀,
+      // 고른 주소로 옮긴 지도가 그려지기를 기다린 뒤, 검색 핀 왼쪽 아래(가운데의 핀,
       // 안내, 거리 메모 말풍선을 피한 자리)를 눌러 좌표 메뉴를 연다. 웹뷰에는 Playwright touchscreen 이 없어 CDP 터치 이벤트를 쓴다.
       await waitMark(page, 'jachwi:map-created');
       await page.waitForTimeout(1200);
-      const coach = page.getByRole('button', { name: '확인', exact: true });
-      if (await coach.isVisible().catch(() => false)) await coach.click().catch(() => {});
       const box = await page.locator('section[aria-label="본 방 기록 지도"]').boundingBox();
       if (!box) throw new Error('지도 영역을 못 찾았다');
       const x = Math.round(box.x + box.width / 2 - 110);

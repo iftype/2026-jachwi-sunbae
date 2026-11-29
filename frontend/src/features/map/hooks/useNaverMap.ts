@@ -24,7 +24,6 @@ import type { MapCanvasProps } from '../model/MapCanvas';
 import { createMapCoordinateMenuElement } from '../ui/map-coordinate-menu/MapCoordinateMenu';
 import { createMapMarkerElement } from '../ui/map-marker/MapMarkerView';
 import { createMapRegionCardElement } from '../ui/map-region-card/MapRegionCard';
-import { createMapTipElement } from '../ui/map-tip/MapTip';
 
 import * as actionStyles from '../ui/map-canvas/MapCanvas.styles';
 const EMPTY_MARKERS: NonNullable<MapCanvasProps['markers']> = [];
@@ -42,7 +41,6 @@ type LiveMapProps = Pick<
   | 'animateView'
   | 'coordinateAction'
   | 'coordinateMenu'
-  | 'tip'
   | 'level'
   | 'customStyleId'
   | 'markers'
@@ -68,7 +66,6 @@ const useNaverMap = ({
   animateView = false,
   coordinateAction,
   coordinateMenu,
-  tip,
   level = 5,
   customStyleId,
   markers = EMPTY_MARKERS,
@@ -103,7 +100,6 @@ const useNaverMap = ({
     onSelectMarker,
     onBoundsChange,
     onDragStart,
-    tip,
   });
   const [mapReady, setMapReady] = useState(false);
   // SDK 로드와 GL 준비 사이에는 지도를 눌러도 반응이 없으므로 화면에 준비 중임을 알린다.
@@ -175,7 +171,6 @@ const useNaverMap = ({
     onSelectMarker,
     onBoundsChange,
     onDragStart,
-    tip,
   };
 
   useEffect(() => {
@@ -246,17 +241,7 @@ const useNaverMap = ({
           const nextCenter = engine.getCenter(map);
           callbackRef.current.onCenterChange?.(nextCenter.latitude, nextCenter.longitude);
           callbackRef.current.onLevelChange?.(engine.getZoom(map));
-          const view = engine.getBounds(map);
-          callbackRef.current.onBoundsChange?.(view);
-          const currentTip = callbackRef.current.tip;
-          if (
-            currentTip !== undefined &&
-            (currentTip.latitude < view.south ||
-              currentTip.latitude > view.north ||
-              currentTip.longitude < view.west ||
-              currentTip.longitude > view.east)
-          )
-            currentTip.onOutOfView();
+          callbackRef.current.onBoundsChange?.(engine.getBounds(map));
         };
         listeners.push(
           engine.addListener(map, 'dragstart', () => {
@@ -265,7 +250,6 @@ const useNaverMap = ({
             viewTargetRef.current = null;
             setGestureActive(true);
             callbackRef.current.onDragStart?.();
-            callbackRef.current.tip?.onInteract();
           }),
           engine.addListener(map, 'zoomstart', () => {
             tapGuard.block();
@@ -275,8 +259,6 @@ const useNaverMap = ({
         listeners.push(
           engine.addListener(map, 'click', (latitude, longitude) => {
             if (!tapGuard.allowsTap() || latitude === undefined || longitude === undefined) return;
-            // 안내 말풍선은 지도의 다른 곳을 누르면 닫는다. 누름은 그대로 지도로 전한다.
-            callbackRef.current.tip?.onInteract();
             callbackRef.current.onSelectLocation?.(latitude, longitude);
           }),
           engine.addListener(map, 'idle', handleIdle),
@@ -534,26 +516,6 @@ const useNaverMap = ({
       if (isNaverSdkAvailable()) overlay.setMap(null);
     };
   }, [coordinateMenu, engine, liveMode, overlayReady]);
-
-  const tipLatitude = tip?.latitude;
-  const tipLongitude = tip?.longitude;
-  const tipMessage = tip?.message;
-  const tipPlacement = tip?.placement;
-  useEffect(() => {
-    const map = mapRef.current;
-    const current = callbackRef.current.tip;
-    if (!liveMode || !overlayReady || map === null || current === undefined || !isNaverSdkAvailable()) return;
-    const overlay = engine.createOverlay(
-      map,
-      { id: 'map-tip', label: current.message, latitude: current.latitude, longitude: current.longitude },
-      // 확인 버튼은 바뀌지 않는 최신 콜백을 거쳐 부른다.
-      createMapTipElement({ ...current, onConfirm: () => callbackRef.current.tip?.onConfirm() }),
-      COORDINATE_MENU_Z_INDEX + 1,
-    );
-    return () => {
-      if (isNaverSdkAvailable()) overlay.setMap(null);
-    };
-  }, [engine, liveMode, overlayReady, tipLatitude, tipLongitude, tipMessage, tipPlacement]);
 
   useEffect(() => {
     const map = mapRef.current;
