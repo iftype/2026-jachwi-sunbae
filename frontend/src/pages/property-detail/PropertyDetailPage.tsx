@@ -20,6 +20,7 @@ import { parsePropertyRouteId } from '@/features/property/model/sampleProperties
 import PropertyPhotoManager from '@/features/property/ui/property-photo-manager/PropertyPhotoManager';
 import PropertyPhotoViewer from '@/features/property/ui/property-photo-viewer/PropertyPhotoViewer';
 import { LogScreen } from '@/shared/lib/analytics/logging';
+import { focusElement } from '@/shared/lib/focus/focusElement';
 import useDocumentTitle from '@/shared/lib/hooks/useDocumentTitle';
 import useIsDesktop from '@/shared/lib/hooks/useIsDesktop';
 import useTimeout from '@/shared/lib/hooks/useTimeout';
@@ -364,7 +365,7 @@ const PropertyDetailView = ({ propertyId, detail, backTo, panel }: PropertyDetai
             initialIndex={selectedPhotoIndex}
             onClose={() => {
               setSelectedPhotoIndex(null);
-              window.requestAnimationFrame(() => photoTriggerRef.current?.focus());
+              window.requestAnimationFrame(() => focusElement(photoTriggerRef.current));
             }}
           />
         )}
