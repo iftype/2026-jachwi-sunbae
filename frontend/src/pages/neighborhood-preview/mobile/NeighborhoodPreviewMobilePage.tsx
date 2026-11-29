@@ -107,7 +107,7 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
       preview.selectRegion(null);
     } else setPeekSignal((value) => value + 1);
   };
-  // `My` 목록에서 고른 매물이면 시트에 이전과 다음 이동, 목록으로 돌아가는 뒤로가기를 둔다.
+  // `My` 목록에서 고른 매물이면 시트에 이전과 다음 이동을 둔다. 닫기(X)가 있어 뒤로가기는 두지 않는다.
   const myPager = useMyPropertyPager(infoSubject, mapView);
   // 시트가 없으면 지도 아래 가운데에 두고, 시트가 있으면 시트 바로 위에 띄워(BottomSheet `floating`) 시트 높이와 하단 탭을 그대로 따라가게 한다.
   const reselectButton = (className: string) => (
@@ -141,7 +141,6 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
       collapsible={isPropertySheet}
       initialMode={isPropertySheet && isSheetCollapsed ? 'peek' : 'default'}
       onModeChange={isPropertySheet ? (mode) => setSheetCollapsed(mode === 'peek') : undefined}
-      onBack={myPager?.backToList}
       headerEnd={
         bookmark ? (
           <button
