@@ -16,7 +16,7 @@ type RecordListProps = {
   district: string;
   /** 주면 기록을 눌러도 상세로 넘어가지 않고 이 함수를 부른다(데스크탑은 리스트 자리에 상세를 연다). */
   onOpen?: (recordId: string) => void;
-  /** 지도에서 고른 매물. 그 카드를 눈에 띄게 하고 보이는 자리로 스크롤한다. */
+  /** 지도나 리스트에서 고른 매물. 그 카드를 눈에 띄게 하고 보이는 자리로 스크롤하며, 사진이 없으면 그 카드에만 로드뷰를 덮는다. */
   selectedId?: string;
   onNotice: (message: string) => void;
   className?: string;
@@ -64,6 +64,7 @@ const RecordList = ({
             <PropertyCard
               property={record.summary}
               returnTo={RECORDS_PATH}
+              showRoadview={record.id === selectedId}
               onOpen={onOpen === undefined ? undefined : () => onOpen(record.id)}
               actions={<RecordCardMenu propertyId={Number(record.id)} propertyName={record.name} onDone={onNotice} />}
             />
