@@ -1106,6 +1106,38 @@ it('공개 탐색 데스크탑 왼쪽 칸은 찾은 동네 카드를 통근 시�
   }
 });
 
+it('결과 지도는 통근 조건에 맞는 동을 모두 칠하고 보기 전환을 두지 않으며, 동을 고르면 거래 건수와 추천 여부를 남긴다', async () => {
+  const matchMedia = useDesktopViewport();
+  try {
+    show(true);
+    const user = await choosePoint();
+    await user.click(screen.getByRole('button', { name: '이 조건으로 동네 찾기' }));
+    const list = within(await screen.findByRole('list', { name: '찾은 동네 목록' }));
+    // 거래가 적은 신림동(18건)과 시세가 없는 정자동도 지도에 칠한다. 추천 동만 칠하는 보기 전환은 없다.
+    expect(screen.getByRole('button', { name: '신림동' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정자동' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: '지도에 칠할 동네' })).not.toBeInTheDocument();
+    const selections = () =>
+      vi.mocked(trackPostHogEvent).mock.calls.filter(([event]) => event === 'neighborhood_area_selected');
+    await user.click(list.getByRole('button', { name: /역삼1동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(
+      expect.objectContaining({ admin_dong_code: '11230640', transaction_count: 42, is_recommended: true }),
+    );
+    // 거래 30건 미만인 동은 추천이 아니다.
+    await user.click(list.getByRole('button', { name: /신림동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(expect.objectContaining({ transaction_count: 18, is_recommended: false }));
+    // 시세가 없는 동은 거래 건수가 null이고 추천이 아니다.
+    await user.click(list.getByRole('button', { name: /정자동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(
+      expect.objectContaining({ transaction_count: null, is_recommended: false }),
+    );
+    expect(selections().at(-1)?.[1]).not.toHaveProperty('rank');
+    expect(trackPostHogEvent).not.toHaveBeenCalledWith('neighborhood_view_mode_changed', expect.anything());
+  } finally {
+    matchMedia.mockRestore();
+  }
+});
+
 it('데스크탑은 결과를 둔 채 조건을 바꿔도 다시 검색을 누를 때만 재조회하고, 지난 검색과 같으면 다시 검색을 막는다', async () => {
   const viewport = useDesktopViewport();
   const requests: string[] = [];

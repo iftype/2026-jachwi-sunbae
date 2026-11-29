@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useRecordsMapController } from '@/pages/design-records/RecordsMapProvider';
+import { formatTransactionCount } from '@/features/map/api/commuteApi';
 import { useAdminDongBookmarks } from '@/features/map/api/useAdminDongBookmarks';
 import { useBookmarkedRegionRents } from '@/features/map/api/useBookmarkedRegionRents';
 import { BOOKMARK_LABEL_HALF_HEIGHT, useBookmarkedRegions } from '@/features/map/api/useBookmarkedRegions';
@@ -430,6 +431,7 @@ const useNeighborhoodMapView = (
         area.rent
           ? { label: '월세 시세', value: formatRentPair(area.rent) }
           : { label: '월세 시세', value: '정보 없음', isEmpty: true },
+        ...(area.rent ? [{ label: '거래', value: formatTransactionCount(area.rent.transactionCount) }] : []),
       ],
     },
   });

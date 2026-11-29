@@ -186,15 +186,22 @@ export const commuteAreaToRegion = (area: CommuteArea): MapRegion => ({
 // 수백 번 불러 분석 직후 긴 작업이 길어지므로 형식기 하나를 만들어 둔다.
 const manwonNumberFormat = new Intl.NumberFormat('ko-KR');
 
+/** 시세를 낸 거래 건수 문구. 예: `1,383건`. 동 카드와 데스크탑 이름표가 `거래` 뒤에 붙여 쓴다. */
+export const formatTransactionCount = (count: number) => `${manwonNumberFormat.format(count)}건`;
+
 /** 원 단위 금액을 만원 단위 문구로 바꾼다. */
 export const formatManwon = (krw: number) => `${manwonNumberFormat.format(Math.round(krw / 10000))}만원`;
 
 /**
- * 이 건수보다 적은 거래로 낸 시세는 지도 라벨에서 회색으로 흐리게 한다. 건수는 읽기 도구에만 알린다.
+ * 이 건수보다 적은 거래로 낸 시세는 지도 라벨에서 회색으로 흐리게 한다. 이 건수 이상인 동은 거래가 활발해 `추천` 배지를 단다.
  * 서버는 5건 미만이면 시세를 비운다. 강남역 40분 결과 290개 동의 거래 건수는 중앙값 301건, 하위 10% 경계 31건이라
  * 5건이나 10건 기준으로는 거의 걸리지 않아(각 3%) 하위 10%쯤인 30건을 기준으로 한다.
  */
 export const SPARSE_RENT_TRANSACTIONS = 30;
+
+/** 거래가 `SPARSE_RENT_TRANSACTIONS`건 이상이라 시세를 믿을 만한 동. 결과 지도는 월세 조건 안의 이런 동에 `추천` 배지를 단다. */
+export const hasActiveRentTrades = (area: Pick<CommuteArea, 'rent'>) =>
+  area.rent !== null && area.rent.transactionCount >= SPARSE_RENT_TRANSACTIONS;
 
 /** 지도 라벨에 붙일 통근 시간과 월세 줄. 시세가 없는(거래 5건 미만) 동네도 통근 시간으로 라벨을 둔다. */
 export const rentLabelOf = (area: CommuteArea, filteredOut: boolean): MapRegionRentLabel => ({
@@ -202,5 +209,6 @@ export const rentLabelOf = (area: CommuteArea, filteredOut: boolean): MapRegionR
   count: area.rent?.transactionCount ?? 0,
   sparse: area.rent !== null && area.rent.transactionCount < SPARSE_RENT_TRANSACTIONS,
   filteredOut,
+  recommended: !filteredOut && hasActiveRentTrades(area),
   commute: `${area.commuteMinutes}분`,
 });

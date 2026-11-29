@@ -183,6 +183,8 @@ export type MapRegionRentLabel = {
   filteredOut: boolean;
   /** 내가 찜한 동네. 라벨 앞에 채운 별을 붙이고 연한 파랑으로 칠해 구분한다. */
   isBookmarked?: boolean;
+  /** 월세 조건 안이고 거래가 활발한(30건 이상) 추천 동. 이름표 동 이름 앞에 작은 `추천` 배지를 붙인다. */
+  recommended?: boolean;
   /** 출퇴근 장소까지 걸리는 시간 글자(예: `25분`). 월세 자료가 없는 동네도 이 글자로 라벨을 둔다. */
   commute?: string;
 };
