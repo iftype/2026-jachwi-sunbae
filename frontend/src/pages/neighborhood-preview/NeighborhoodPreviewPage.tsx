@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 
 import { useRecordsMapController } from '@/pages/design-records/RecordsMapProvider';
-import { readSearchedAddress } from '@/features/map/lib/searchedAddressState';
+import { readAnalyzeCommute, readSearchedAddress } from '@/features/map/lib/searchedAddressState';
 import StreetMemoPanel from '@/features/street-memo/ui/street-memo-panel/StreetMemoPanel';
 import StreetMemoSheet from '@/features/street-memo/ui/street-memo-sheet/StreetMemoSheet';
 import useEscapeKey from '@/shared/lib/hooks/useEscapeKey';
@@ -34,6 +34,7 @@ const NeighborhoodPreviewPage = () => {
     typeof navigationState === 'object' &&
     'openRecommendationFilters' in navigationState &&
     navigationState.openRecommendationFilters === true;
+  const analyzeCommute = readAnalyzeCommute(navigationState);
   const selectAddress = preview.selectAddress;
   const selectRef = useRef(selectAddress);
   selectRef.current = selectAddress;
@@ -44,10 +45,12 @@ const NeighborhoodPreviewPage = () => {
   useEffect(() => {
     if (!address) return;
     // `동네 추천받기`로 넘어온 주소만 출퇴근 장소가 된다. 지도 검색(위쪽 검색창)으로 온 주소는 지도를 옮기고 검색 핀만 찍는다.
-    if (openRecommendationFilters) selectRef.current(address, { analyze: false });
+    // 튜토리얼이 초기값을 넣어 보낸 주소는 출퇴근 장소로 정하고 바로 찾는다.
+    if (analyzeCommute) selectRef.current(address, { analyze: true });
+    else if (openRecommendationFilters) selectRef.current(address, { analyze: false });
     else searchToRef.current(address);
     navigate(location.pathname + location.search, { replace: true, state: null });
-  }, [address, navigate, location.pathname, location.search, openRecommendationFilters]);
+  }, [address, navigate, location.pathname, location.search, openRecommendationFilters, analyzeCommute]);
   const selectionState: unknown = location.state;
   const selectOnMap =
     selectionState !== null &&

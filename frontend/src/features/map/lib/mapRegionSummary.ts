@@ -111,6 +111,8 @@ const regionNameElement = (region: MapRegion, isSaved: boolean, isRecommended = 
 export const createRegionChipElement = (region: MapRegion, selected: boolean, onSelect: () => void) => {
   const button = document.createElement('button');
   button.className = styles.chip;
+  // 사용 가이드 튜토리얼이 결과에서 동네 하나를 골라 보일 때 찾는 표시.
+  button.dataset.regionLabel = region.id;
   button.dataset.filteredOut = String(region.rentLabel?.filteredOut ?? false);
   const { isSaved, isRecommended } = describeRegionLabel(button, region, selected);
   button.append(regionNameElement(region, isSaved, isRecommended));
@@ -136,6 +138,7 @@ export const createRegionRentLabelElement = (region: MapRegion, selected: boolea
   const rent = region.rentLabel;
   const button = document.createElement('button');
   button.className = styles.rentLabel;
+  button.dataset.regionLabel = region.id;
   button.dataset.sparse = String(rent?.sparse ?? false);
   button.dataset.filteredOut = String(rent?.filteredOut ?? false);
   const { isSaved, caption, isRecommended } = describeRegionLabel(button, region, selected);

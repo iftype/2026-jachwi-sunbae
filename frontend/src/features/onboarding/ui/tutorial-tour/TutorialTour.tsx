@@ -1,19 +1,27 @@
 import { css } from '@emotion/css';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { usePropertyList } from '@/features/property/api/useProperties';
-import { withPreviewProperties } from '@/features/property/model/sampleProperties';
+import { commuteSearchState } from '@/features/map/lib/searchedAddressState';
+import { SAMPLE_PROPERTIES } from '@/features/property/model/sampleProperties';
 import { useLogger } from '@/shared/lib/analytics/logging';
 import useDocumentClick from '@/shared/lib/hooks/useDocumentClick';
-import useElementRect, { type ElementRect } from '@/shared/lib/hooks/useElementRect';
+import useElementRect, { type ElementRect, findVisibleElement } from '@/shared/lib/hooks/useElementRect';
 import useEscapeKey from '@/shared/lib/hooks/useEscapeKey';
 import useIsDesktop from '@/shared/lib/hooks/useIsDesktop';
-import { propertyDetailPath } from '@/shared/lib/navigation/appPaths';
+import useTimeout from '@/shared/lib/hooks/useTimeout';
+import { NEIGHBORHOODS_PATH, propertyDetailPath } from '@/shared/lib/navigation/appPaths';
 import { Button } from '@/shared/ui/button/Button';
 
 import {
+  AREA_BOOKMARK,
+  AREA_BOOKMARK_ADD,
+  CHOSEN_DESTINATION,
+  FINDER_SUBMIT,
   isOnTutorialScreen,
+  RESULT_AREAS,
+  RESULT_MAP,
+  TUTORIAL_DEFAULT_DESTINATION,
   TUTORIAL_SECTION_LABELS,
   TUTORIAL_STEPS,
   tutorialScreenPath,
@@ -21,6 +29,9 @@ import {
 
 /** 단계를 마치는 조건이 요소 생김이 아닐 때 넘길 빈 선택자 목록. */
 const NO_SELECTORS: readonly string[] = [];
+
+/** 튜토리얼이 대신 찜한 뒤 별이 켜진 모습을 보여 주는 시간(ms). 그 뒤 다음 단계로 넘어간다. */
+const SHOW_BOOKMARK_MS = 900;
 
 type Props = {
   onClose: () => void;
@@ -31,6 +42,8 @@ const SPOTLIGHT_GAP = 6;
 /** 카드를 요소 위나 아래에 둘 때 필요한 높이(px). 모자라면 화면 아래에 띄운다. */
 const CARD_ROOM = 210;
 const EDGE = 16;
+/** 휴대폰에서 넓은 영역을 가리킬 때 카드를 화면 위에 고정하는 자리(px). 상세 머리(뒤로가기, 탭) 바로 아래다. */
+const MOBILE_TOP_OFFSET_FIXED = 64;
 /** 휴대폰 지도 머리(로고, 검색, 동네 칩) 아래 자리(px). */
 const MOBILE_TOP_OFFSET = 128;
 
@@ -76,12 +89,9 @@ const TutorialTour = ({ onClose }: Props) => {
   const { pathname } = useLocation();
   const isDesktop = useIsDesktop();
   const { log } = useLogger();
-  const properties = usePropertyList();
-  const firstPropertyId = withPreviewProperties(
-    properties.data?.pages.flatMap((page) => page.content) ?? [],
-    properties.isSuccess,
-  ).properties[0]?.propertyId;
-  const propertyPath = firstPropertyId === undefined ? '' : propertyDetailPath(firstPropertyId);
+  // 매물 단계는 실제 매물을 만들지 않고 예시 매물 상세로 등록 뒤 화면을 보인다. 사용자가 직접 만들었으면 그 상세를 그대로 쓴다.
+  const samplePropertyId = SAMPLE_PROPERTIES[0]?.propertyId;
+  const propertyPath = samplePropertyId === undefined ? '' : propertyDetailPath(samplePropertyId);
 
   const step = TUTORIAL_STEPS[index] ?? TUTORIAL_STEPS[0];
   const rect = useElementRect(step.targets);
@@ -104,22 +114,76 @@ const TutorialTour = ({ onClose }: Props) => {
       return;
     }
     setIndex(next);
-    // 매물이 아직 없으면(목록을 받는 중) 지금 화면에 두고 카드만 바꾼다.
+    // 예시 매물이 없으면 지금 화면에 두고 카드만 바꾼다.
     if (nextStep.screen === 'property' && propertyPath === '') return;
     if (!isOnTutorialScreen(nextStep.screen, pathname)) navigate(tutorialScreenPath(nextStep.screen, propertyPath));
   };
 
+  // 튜토리얼이 대신 누르는 동안은 아래 누름 감지가 단계를 또 넘기지 않게 한다.
+  const isAutoClicking = useRef(false);
+  const autoClick = (element: HTMLElement | null) => {
+    if (element === null) return false;
+    isAutoClicking.current = true;
+    element.click();
+    isAutoClicking.current = false;
+    return true;
+  };
+  // 튜토리얼이 찜을 대신 누르면 별이 켜진 모습을 잠깐 보인 뒤 다음 단계로 넘어간다.
+  const [pendingNext, setPendingNext] = useState<number | null>(null);
+  useTimeout(
+    () => {
+      if (pendingNext === null) return;
+      setPendingNext(null);
+      goTo(pendingNext);
+    },
+    pendingNext === null ? null : SHOW_BOOKMARK_MS,
+  );
+  const searchDefaultDestination = () =>
+    navigate(NEIGHBORHOODS_PATH, { state: commuteSearchState(TUTORIAL_DEFAULT_DESTINATION) });
+  const stepIndex = (id: string) => TUTORIAL_STEPS.findIndex((candidate) => candidate.id === id);
+
+  /**
+   * `다음`. 사용자가 그 단계의 동작을 하지 않았으면 튜토리얼이 대신 채워 다음 단계가 비지 않게 한다.
+   * 출퇴근 장소가 없으면 초기값(강남역, 앱 기본 조건)으로 찾고, 찾지 않았으면 찾기를 누르고, 동네를 고르지 않았으면 결과의 첫 동네를 고르고,
+   * 찜하지 않았으면 고른 동네를 찜한다(별이 켜지는 모습을 보인다). 사용자가 넣은 값은 그대로 쓴다. 매물은 대신 만들지 않는다.
+   */
+  const next = () => {
+    if (pendingNext !== null) return;
+    if (isLast) {
+      close('finished');
+      return;
+    }
+    if (step.id === 'finder-destination' && findVisibleElement(CHOSEN_DESTINATION) === null) {
+      searchDefaultDestination();
+      goTo(stepIndex('finder-results'));
+      return;
+    }
+    if (step.id === 'finder-submit' && findVisibleElement(RESULT_MAP) === null) {
+      const submit = findVisibleElement(FINDER_SUBMIT);
+      if (!(submit instanceof HTMLButtonElement && !submit.disabled && autoClick(submit))) searchDefaultDestination();
+    }
+    if (step.id === 'finder-results' && findVisibleElement(AREA_BOOKMARK) === null) {
+      autoClick(findVisibleElement(RESULT_AREAS));
+    }
+    if (step.id === 'bookmark' && autoClick(findVisibleElement(AREA_BOOKMARK_ADD))) {
+      setPendingNext(index + 1);
+      return;
+    }
+    goTo(index + 1);
+  };
+
   // 강조한 요소를 누르면 누름은 그대로 그 요소에 가서 실제 동작이 일어나고, 튜토리얼은 다음 단계로 넘어간다.
   useDocumentClick((event) => {
-    if (advance.kind !== 'click' || !(event.target instanceof Element)) return;
-    if (event.target.closest(step.targets.join(', ')) === null) return;
+    if (isAutoClicking.current || advance.kind !== 'click' || !(event.target instanceof Element)) return;
+    if (event.target.closest((step.clickTargets ?? step.targets).join(', ')) === null) return;
     if (isLast) close('finished');
     // 동작이 스스로 다음 화면으로 옮기면(동네 찾기 입구) 그 화면을 따르고, 아니면 다음 단계 화면으로 옮긴다(찜 뒤 기록 지도).
     else if (step.selfNavigates === true) setIndex(index + 1);
     else goTo(index + 1);
   });
 
-  const placement = placeCard(rect, isDesktop);
+  const placement =
+    !isDesktop && step.cardPlacement === 'top' ? { top: MOBILE_TOP_OFFSET_FIXED } : placeCard(rect, isDesktop);
   // 가리킬 요소가 없으면 화면 가운데의 크기 없는 점으로 두어 화면 전체를 옅게 덮는다. 요소가 생기면 그 자리에 바로 그린다.
   const spotlight =
     rect === null
@@ -167,7 +231,7 @@ const TutorialTour = ({ onClose }: Props) => {
             </Button>
           )}
           {/* 단계가 바뀌면 카드가 새로 그려져 다음 버튼이 초점을 받는다. 키보드로 이어서 넘길 수 있다. */}
-          <Button autoFocus onClick={() => (isLast ? close('finished') : goTo(index + 1))}>
+          <Button autoFocus onClick={next}>
             {isLast ? '완료' : '다음'}
           </Button>
         </div>
