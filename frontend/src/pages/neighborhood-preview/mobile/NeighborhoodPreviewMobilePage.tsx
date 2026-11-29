@@ -134,7 +134,6 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
       title={mapInfoTitle(infoSubject)}
       initialHeightPercent={infoSubject.kind === 'area' ? MOBILE_AREA_SHEET_PERCENT : isPropertySheet ? 55 : 40}
       resizable={infoSubject.kind === 'area' || isPropertySheet}
-      fullPage={false}
       // 동네 시트는 처음 높이(내용 높이)가 끝이다. 위로 끌어도 커지지 않고, 내리면 닫힌다.
       maxMode={infoSubject.kind === 'area' ? 'default' : undefined}
       className={infoSubject.kind === 'area' ? styles.areaSheet : undefined}
@@ -159,13 +158,16 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
         )
       }
       peekSignal={peekSignal}
+      // 위치를 고르는 지도에서는 시트가 조건 카드를 대신하므로, 카드 위에 있던 현재 위치 버튼을 시트 위로 옮긴다.
       floating={
         isResultMap ? (
           <div className={styles.floatingRow}>
             {reselectButton(styles.reselectFloating)}
             {locateControls(styles.locateDocked, true)}
           </div>
-        ) : undefined
+        ) : (
+          locateControls(styles.locateDocked, true)
+        )
       }
       onClose={() => {
         if (infoSubject.kind === 'place') closeLayers();
@@ -272,8 +274,10 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
             {preview.isMapSelectionEnabled && <MapSelectionHint top="5.5rem" onCancel={preview.cancelMapSelection} />}
             {infoSheet}
             {/* 조건 칸과 찾기 버튼은 위치를 고르기 전부터 아래 시트에 두어, 위치를 골라도 자리가 바뀌지 않게 한다.
-                위치를 고르기 전에는 찾기 버튼을 막아 두고 장소를 고르라고 적는다. 지도 위 버튼은 말풍선 핀과 겹쳐 두지 않는다. */}
-            {
+                위치를 고르기 전에는 찾기 버튼을 막아 두고 장소를 고르라고 적는다. 지도 위 버튼은 말풍선 핀과 겹쳐 두지 않는다.
+                매물을 눌러 정보 시트가 열려 있는 동안은 카드를 두지 않는다. 시트를 접으면 카드 위에 접힌 시트가 겹쳐 두 겹으로 보이고,
+                카드의 조건 칸을 누르거나 쓸면 그 위에 겹친 시트 손잡이가 잡혀 시트가 끌려 올라갔다. 시트를 닫으면 카드가 다시 나온다. */}
+            {!infoSubject && (
               <section
                 className={`${shared.searchCard} ${styles.conditionCard}`}
                 aria-label={preview.hasChosenMapPoint ? '고른 출퇴근 장소' : '출퇴근 조건'}
@@ -314,7 +318,7 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
                   </Button>
                 )}
               </section>
-            }
+            )}
           </>
         )}
         {isResultMap && (

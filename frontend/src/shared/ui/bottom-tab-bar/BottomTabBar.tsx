@@ -50,6 +50,10 @@ const styles = {
     border-top: 1px solid var(--color-border-strong);
     background: var(--color-navigation-surface);
     transition: transform 160ms ease-out;
+    /* 탭은 누르기만 받는다. 아이폰 사파리에서 탭 위에서 위로 끌면 문서 전체가 당겨져(고무줄 스크롤) 고정된 탭은 그대로 두고
+       지도와 아래 시트만 위로 밀려, 시트와 탭 사이로 지도가 비쳤다. 탭에서 시작한 끌기는 화면을 움직이지 않게 막는다. */
+    touch-action: none;
+    overscroll-behavior: none;
 
     &[data-hidden='true'] {
       visibility: hidden;

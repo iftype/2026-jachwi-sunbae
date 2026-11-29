@@ -1553,6 +1553,23 @@ it('동네 찾기 결과 지도의 매물 마커를 누르면 그 매물의 정�
   await user.click(await screen.findByRole('button', { name: '마커 신림역 원룸' }));
   expect(await screen.findByText('서울 관악구 신림로 12')).toBeInTheDocument();
 });
+it('모바일 위치 선택 지도에서 매물 시트가 열려 있으면 조건 카드를 두지 않아, 시트를 접어도 두 겹으로 겹치지 않는다', async () => {
+  useOneRecordedProperty();
+  show(false, undefined, true);
+  const user = userEvent.setup();
+  expect(await screen.findByRole('region', { name: '출퇴근 조건' })).toBeInTheDocument();
+  await user.click(await screen.findByRole('button', { name: '마커 신림역 원룸' }));
+  const sheet = await screen.findByRole('region', { name: /신림역 원룸/ });
+  expect(screen.queryByRole('region', { name: '출퇴근 조건' })).not.toBeInTheDocument();
+  await user.click(within(sheet).getByRole('button', { name: '시트 접기' }));
+  expect(sheet).toHaveAttribute('data-mode', 'peek');
+  expect(screen.queryByRole('region', { name: '출퇴근 조건' })).not.toBeInTheDocument();
+  // 카드 위에 있던 현재 위치 버튼은 시트 위로 옮겨 남긴다.
+  expect(screen.getByRole('button', { name: '내 현재 위치로 이동' })).toBeInTheDocument();
+  await user.click(within(sheet).getByRole('button', { name: '정보 닫기' }));
+  expect(await screen.findByRole('region', { name: '출퇴근 조건' })).toBeInTheDocument();
+});
+
 it('동네 찾기 결과에서 매물 마커를 눌러도 출퇴근 장소는 바뀌지 않는다', async () => {
   useOneRecordedProperty();
   show(false, undefined, true);
