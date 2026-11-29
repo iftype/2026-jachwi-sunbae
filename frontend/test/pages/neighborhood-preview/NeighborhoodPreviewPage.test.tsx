@@ -821,9 +821,6 @@ it('분할 manifest에서는 결과에 나온 시도 파일만 받아 합치고 
     // 결과에 없는 인천(23) 파일은 받지 않는다.
     expect(requested.sort()).toEqual([files['11'], files['31']]);
     expect(screen.getByRole('button', { name: '역삼1동' })).toBeInTheDocument();
-    // 기본 보기는 거래 30건 이상인 추천 동만 칠한다. 전체 보기를 켜면 시세가 없는 정자동도 그린다.
-    expect(screen.queryByRole('button', { name: '정자동' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: '전체 3곳' }));
     expect(screen.getByRole('button', { name: '정자동' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '출퇴근 장소 다시 선택' }));
     if (screen.queryByRole('button', { name: '지도에서 목적지 선택' }))
@@ -1092,9 +1089,6 @@ it('공개 탐색 데스크탑 왼쪽 칸은 찾은 동네 카드를 통근 시�
     const user = await choosePoint();
     await user.click(screen.getByRole('button', { name: '이 조건으로 동네 찾기' }));
     const list = within(await screen.findByRole('list', { name: '찾은 동네 목록' }));
-    // 기본 보기는 추천 동(거래 30건 이상)만 둔다. 거래 18건인 신림동과 시세가 없는 정자동은 전체 보기에서 보인다.
-    expect(list.getAllByRole('button').map((card) => card.querySelector('strong')?.textContent)).toEqual(['역삼1동']);
-    await user.click(screen.getByRole('radio', { name: '전체 3곳' }));
     const cards = list.getAllByRole('button');
     // 월세 시세가 없는 동네(정자동)도 통근 조건에 맞으면 목록에 남는다(`시세 없음`).
     expect(cards.map((card) => card.querySelector('strong')?.textContent)).toEqual(['역삼1동', '신림동', '정자동']);
@@ -1112,47 +1106,33 @@ it('공개 탐색 데스크탑 왼쪽 칸은 찾은 동네 카드를 통근 시�
   }
 });
 
-it('결과 지도는 추천 동만 칠하다가 전체 보기로 바꾸면 모두 칠하고, 동을 고르면 순위와 거래 건수, 추천 여부, 보기를 남긴다', async () => {
+it('결과 지도는 통근 조건에 맞는 동을 모두 칠하고 보기 전환을 두지 않으며, 동을 고르면 거래 건수와 추천 여부를 남긴다', async () => {
   const matchMedia = useDesktopViewport();
   try {
     show(true);
     const user = await choosePoint();
     await user.click(screen.getByRole('button', { name: '이 조건으로 동네 찾기' }));
     const list = within(await screen.findByRole('list', { name: '찾은 동네 목록' }));
-    const recommended = screen.getByRole('radio', { name: '추천 1곳' });
-    expect(recommended).toHaveAttribute('aria-checked', 'true');
-    // 추천 보기에서는 추천 동(역삼1동)만 지도에 그린다.
-    expect(screen.queryByRole('button', { name: /^신림동/ })).not.toBeInTheDocument();
-    await user.click(list.getByRole('button', { name: /역삼1동/ }));
+    // 거래가 적은 신림동(18건)과 시세가 없는 정자동도 지도에 칠한다. 추천 동만 칠하는 보기 전환은 없다.
+    expect(screen.getByRole('button', { name: '신림동' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정자동' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: '지도에 칠할 동네' })).not.toBeInTheDocument();
     const selections = () =>
       vi.mocked(trackPostHogEvent).mock.calls.filter(([event]) => event === 'neighborhood_area_selected');
+    await user.click(list.getByRole('button', { name: /역삼1동/ }));
     expect(selections().at(-1)?.[1]).toEqual(
-      expect.objectContaining({
-        admin_dong_code: '11230640',
-        rank: 1,
-        transaction_count: 42,
-        is_recommended: true,
-        view_mode: 'recommended',
-      }),
+      expect.objectContaining({ admin_dong_code: '11230640', transaction_count: 42, is_recommended: true }),
     );
-    await user.click(screen.getByRole('radio', { name: '전체 3곳' }));
-    expect(screen.getByRole('radio', { name: '전체 3곳' })).toHaveAttribute('aria-checked', 'true');
-    expect(trackPostHogEvent).toHaveBeenCalledWith(
-      'neighborhood_view_mode_changed',
-      expect.objectContaining({ view_mode: 'all', recommended_count: 1, result_count: 3 }),
-    );
+    // 거래 30건 미만인 동은 추천이 아니다.
     await user.click(list.getByRole('button', { name: /신림동/ }));
+    expect(selections().at(-1)?.[1]).toEqual(expect.objectContaining({ transaction_count: 18, is_recommended: false }));
+    // 시세가 없는 동은 거래 건수가 null이고 추천이 아니다.
+    await user.click(list.getByRole('button', { name: /정자동/ }));
     expect(selections().at(-1)?.[1]).toEqual(
-      expect.objectContaining({ rank: 2, transaction_count: 18, is_recommended: false, view_mode: 'all' }),
+      expect.objectContaining({ transaction_count: null, is_recommended: false }),
     );
-    // 같은 보기를 다시 눌러도 이벤트를 보내지 않는다.
-    const changes = vi
-      .mocked(trackPostHogEvent)
-      .mock.calls.filter(([event]) => event === 'neighborhood_view_mode_changed');
-    await user.click(screen.getByRole('radio', { name: '전체 3곳' }));
-    expect(
-      vi.mocked(trackPostHogEvent).mock.calls.filter(([event]) => event === 'neighborhood_view_mode_changed'),
-    ).toHaveLength(changes.length);
+    expect(selections().at(-1)?.[1]).not.toHaveProperty('rank');
+    expect(trackPostHogEvent).not.toHaveBeenCalledWith('neighborhood_view_mode_changed', expect.anything());
   } finally {
     matchMedia.mockRestore();
   }

@@ -9,6 +9,8 @@ const CHAR_WIDTH = 11;
 const CHIP_PADDING = 18;
 const CHIP_HEIGHT = 20;
 const CHIP_GAP = 4;
+/** 추천 동 이름 앞 `추천` 배지(9px 글자 두 칸과 안쪽 여백, 간격)의 너비. */
+const RECOMMENDED_BADGE_WIDTH = 27;
 
 /** 지도 축척(256px 타일)에서 위경도를 세계 픽셀 좌표로 바꾼다. 같은 단계 안의 상대 거리만 쓰므로 화면을 움직여도 결과가 같다. */
 const worldPixel = (point: { latitude: number; longitude: number }, zoom: number) => {
@@ -50,7 +52,8 @@ export const pickVisibleChips = (regions: MapRegion[], selectedId: string | null
     const { x, y } = worldPixel(regionLabelPosition(region), zoom);
     const text =
       region.name.length + (region.rentLabel?.commute?.length ?? 0) + (region.rentLabel?.isBookmarked ? 1 : 0);
-    const halfWidth = ((text * CHAR_WIDTH + CHIP_PADDING) * scale + CHIP_GAP) / 2;
+    const badge = region.rentLabel?.recommended ? RECOMMENDED_BADGE_WIDTH : 0;
+    const halfWidth = ((text * CHAR_WIDTH + CHIP_PADDING + badge) * scale + CHIP_GAP) / 2;
     const halfHeight = (CHIP_HEIGHT * scale + CHIP_GAP) / 2;
     const box = { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight };
     if (

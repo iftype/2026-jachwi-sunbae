@@ -209,6 +209,22 @@ export const savedStar = css`
   font-style: normal;
 `;
 
+/** 추천 동 이름 앞의 `추천` 배지. 통근 색(파랑, 초록, 빨강)과 찜 파랑과 겹치지 않는 노랑 계열 글자 칸으로 둔다. */
+export const recommendedBadge = css`
+  label: MapRegionSummary-recommendedBadge;
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #fff0c2;
+  color: #8a5a00;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: 1px;
+`;
+
 /** 휴대폰 지도의 동 이름표. `동 이름 통근 시간` 한 줄짜리 작은 알약으로 두고, 월세는 동네 시트에서 본다. */
 export const chip = css`
   label: MapRegionSummary-chip;

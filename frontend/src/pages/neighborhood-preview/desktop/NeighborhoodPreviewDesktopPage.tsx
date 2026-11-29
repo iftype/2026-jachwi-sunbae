@@ -24,7 +24,6 @@ import { commuteColor } from '../model/commuteColors';
 import { emptyAreaMessage, RESELECT_COMMUTE_LABEL } from '../model/criteriaLabels';
 import { desktopMapViewport } from '../model/resultMapView';
 import AnalysisOverlay from '../ui/analysis-overlay/AnalysisOverlay';
-import AreaViewToggle from '../ui/area-view-toggle/AreaViewToggle';
 import CommuteLegend from '../ui/commute-legend/CommuteLegend';
 import ConditionPanel from '../ui/condition-panel/ConditionPanel';
 import FinderPropertyPanel from '../ui/finder-property-panel/FinderPropertyPanel';
@@ -178,8 +177,8 @@ const NeighborhoodPreviewDesktopPage = ({ preview }: Props) => {
       {!isDocked && (
         <>
           <h2>찾은 동네</h2>
-          {/* 이번 검색으로 받은 동네 카드를 통근 시간 짧은 순(같으면 출퇴근 장소에서 가까운 순)으로 늘어놓는다. 추천 보기는 추천 동만 둔다. */}
-          {preview.shownAreas.length === 0 ? (
+          {/* 이번 검색으로 받은 동네 카드를 통근 시간 짧은 순(같으면 출퇴근 장소에서 가까운 순)으로 늘어놓는다. */}
+          {preview.resultAreas.length === 0 ? (
             <div className={styles.empty} role="status">
               <StateIllustration name="empty-search" size={7} />
               <p>
@@ -190,7 +189,7 @@ const NeighborhoodPreviewDesktopPage = ({ preview }: Props) => {
             </div>
           ) : (
             <ul className={styles.areaList} aria-label="찾은 동네 목록">
-              {preview.shownAreas.map((area) => (
+              {preview.resultAreas.map((area) => (
                 <li key={area.adminDongCode}>
                   {/* 카드를 누르면 지도를 그 행정동으로 옮기고 그 동네를 고른다. 목록은 그대로 두고 고른 카드만 표시한다. */}
                   <button
@@ -266,7 +265,7 @@ const NeighborhoodPreviewDesktopPage = ({ preview }: Props) => {
                   </button>
                 )
               }
-              items={preview.shownAreas.map((area) => ({
+              items={preview.resultAreas.map((area) => ({
                 id: area.adminDongCode,
                 label: area.name,
                 value: `${area.commuteMinutes}분`,
@@ -322,15 +321,6 @@ const NeighborhoodPreviewDesktopPage = ({ preview }: Props) => {
               </div>
               {/* 지도 안 왼쪽 아래: 위에 통근 시간 색 기준, 그 아래 월세 시세 슬라이더를 쌓는다. 동네를 찾은 뒤 슬라이더를 끌어 상한을 바꾸면, 받아 둔 결과에서 지도 색이 바로 바뀐다. */}
               <div className={styles.bottomStack}>
-                {/* 찜한 동네만 보는 동안에는 추천 동네를 지도에서 걷으므로 보기 전환도 숨긴다. */}
-                {preview.canChangeViewMode && !showsBookmarkOnly && (
-                  <AreaViewToggle
-                    mode={preview.viewMode}
-                    recommendedCount={preview.recommendedAreaCount}
-                    totalCount={preview.matchedAreaCount}
-                    onChange={preview.changeViewMode}
-                  />
-                )}
                 {preview.hasSubmittedSearch && <CommuteLegend maxMinutes={preview.maxMinutes} />}
                 <section className={styles.rentCard} aria-label="월세 시세 조건">
                   <RentSlider preview={preview} />

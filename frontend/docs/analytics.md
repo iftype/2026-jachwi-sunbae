@@ -41,15 +41,15 @@
 
 순위는 Trends에서 이벤트를 고르고 Breakdown을 `memo`(또는 `memo_id`)로 둔 뒤 표로 보면 많이 나온 순으로 정렬된다. 노출 대비 열람 비율은 두 이벤트를 같은 Breakdown으로 놓고 Formula `B / A`로 본다.
 
-## 동네 찾기 추천 보기
+## 동네 찾기 추천 배지
 
-동네 찾기 결과 지도는 처음에 추천 동만 칠하고 `전체 N곳`으로 모두 칠한다. 이 기본값을 유지할지 보려고 `neighborhood_area_selected`에 고른 동의 `admin_dong_code`, `rank`, `transaction_count`, `is_recommended`, `view_mode`를 싣고, 전환을 누르면 `neighborhood_view_mode_changed`를 보낸다. 속성 정의는 [탐색 측정 기준](exploration-analytics.md#이벤트-계약)을 따른다. 이벤트는 `useNeighborhoodAnalytics`가 보내고, 순위와 추천 여부는 `useNeighborhoodPreview`가 정한다.
+동네 찾기 결과 지도는 통근 조건에 맞는 동을 모두 칠하고, 월세 조건 안이고 거래가 30건 이상인 동의 이름표에 `추천` 배지를 붙인다. 배지가 동 고르기를 돕는지 보려고 `neighborhood_area_selected`에 고른 동의 `admin_dong_code`, `transaction_count`, `is_recommended`를 싣는다. 속성 정의는 [탐색 측정 기준](exploration-analytics.md#이벤트-계약)을 따른다. 이벤트는 `useNeighborhoodAnalytics`가 보내고, 추천 여부는 `useNeighborhoodPreview`가 배지와 같은 기준(`hasActiveRentTrades`)으로 정한다.
 
 배포 뒤에는 다음을 배포 전과 견준다.
 
 - 동 선택 비율: 동을 하나 이상 고른 검색 수를 결과 조회(`neighborhood_search_results_viewed`) 수로 나눈 값. 배포 전 최근 60일은 376회 중 205회다.
 - 찜 비율: 동네를 찜한 사용자를 동을 고른 사용자로 나눈 값. 찜 전용 이벤트는 없어 자동 수집 클릭(`찜한 동네에 추가` 버튼)이나 서버의 북마크 수로 센다.
-- 추천 동 선택 비중: 동 선택 가운데 `is_recommended=true`의 비중과, `view_mode=all`로 바꾼 검색의 비중. 전체 보기로 바꾸는 검색이 많거나 추천 밖 동을 많이 고르면 추천 수(`RECOMMENDED_AREA_LIMIT`)나 거래 기준을 다시 본다.
+- 추천 동 선택 비중: 동 선택 가운데 `is_recommended=true`의 비중. 결과 동 대부분이 추천이므로(강남역 40분 기본 조건에서 296곳 중 256곳) 결과 동 가운데 추천 동 비중보다 높은지로 본다. 비중이 비슷하면 배지가 선택을 바꾸지 못한 것이므로 거래 기준(`SPARSE_RENT_TRANSACTIONS`)을 다시 본다.
 
 ## 푸시 퍼널
 

@@ -67,16 +67,33 @@ const describeRegionLabel = (button: HTMLButtonElement, region: MapRegion, selec
       ? '월세 정보 없음'
       : null;
   const caption = isBookmark ? region.nameCaption : undefined;
+  const isRecommended = rent?.recommended === true;
+  if (isRecommended) button.dataset.recommended = 'true';
   button.setAttribute(
     'aria-label',
-    [isSaved ? '찜한 동네' : null, region.name, commuteText, priceText, caption].filter(Boolean).join(' '),
+    [isSaved ? '찜한 동네' : null, isRecommended ? '추천' : null, region.name, commuteText, priceText, caption]
+      .filter(Boolean)
+      .join(' '),
   );
-  return { isSaved, isBookmark, caption };
+  return { isSaved, isBookmark, caption, isRecommended };
 };
 
-const regionNameElement = (region: MapRegion, isSaved: boolean) => {
+/**
+ * 추천 동 이름 앞에 붙이는 작은 `추천` 글자 배지. 시설과 매물 마커(동그란 아이콘, 가격 핀)와 헷갈리지 않게 지도 위에 따로 띄우지 않고
+ * 동 이름표 안에 둔다. 그래서 이름표가 보이는 확대 단계에서만 보이고, 휴대폰에서 겹치는 이름표를 숨길 때 함께 숨는다.
+ */
+const recommendedBadgeElement = () => {
+  const badge = document.createElement('em');
+  badge.className = styles.recommendedBadge;
+  badge.textContent = '추천';
+  badge.setAttribute('aria-hidden', 'true');
+  return badge;
+};
+
+const regionNameElement = (region: MapRegion, isSaved: boolean, isRecommended = false) => {
   const name = document.createElement('strong');
   name.textContent = region.name;
+  if (isRecommended) name.prepend(recommendedBadgeElement());
   if (isSaved) {
     const star = document.createElement('span');
     star.textContent = '★';
@@ -95,8 +112,8 @@ export const createRegionChipElement = (region: MapRegion, selected: boolean, on
   const button = document.createElement('button');
   button.className = styles.chip;
   button.dataset.filteredOut = String(region.rentLabel?.filteredOut ?? false);
-  const { isSaved } = describeRegionLabel(button, region, selected);
-  button.append(regionNameElement(region, isSaved));
+  const { isSaved, isRecommended } = describeRegionLabel(button, region, selected);
+  button.append(regionNameElement(region, isSaved, isRecommended));
   const commute = region.rentLabel?.commute;
   if (commute) {
     const time = document.createElement('b');
@@ -121,8 +138,8 @@ export const createRegionRentLabelElement = (region: MapRegion, selected: boolea
   button.className = styles.rentLabel;
   button.dataset.sparse = String(rent?.sparse ?? false);
   button.dataset.filteredOut = String(rent?.filteredOut ?? false);
-  const { isSaved, caption } = describeRegionLabel(button, region, selected);
-  button.append(regionNameElement(region, isSaved));
+  const { isSaved, caption, isRecommended } = describeRegionLabel(button, region, selected);
+  button.append(regionNameElement(region, isSaved, isRecommended));
   // 찜한 동네는 이름 옆에 월세 시세를 붙인다.
   if (caption) {
     const note = document.createElement('small');

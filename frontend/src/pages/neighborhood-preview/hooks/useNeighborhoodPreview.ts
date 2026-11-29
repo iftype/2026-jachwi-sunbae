@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { markFinderUsed } from '@/pages/design-records/model/finderUsed';
 import { ApiError } from '@/features/auth/api/apiClient';
-import { commuteAreaToRegion, rentLabelOf } from '@/features/map/api/commuteApi';
+import { commuteAreaToRegion, hasActiveRentTrades, rentLabelOf } from '@/features/map/api/commuteApi';
 import { fetchCommuteRoute } from '@/features/map/api/commuteRouteApi';
 import { reverseGeocode, searchPlacesAndAddresses } from '@/features/map/api/mapApi';
 import { useCommuteAreas } from '@/features/map/api/useCommuteAreas';
@@ -40,7 +40,6 @@ import {
   writeNeighborhoodSearch,
 } from '../model/neighborhoodSearchSession';
 import { PREVIEW_DESTINATION } from '../model/preview';
-import { type AreaViewMode, pickRecommendedAreas } from '../model/recommendedAreas';
 import { type MapViewport, routeFocusView } from '../model/resultMapView';
 import useNeighborhoodAnalytics from './useNeighborhoodAnalytics';
 
@@ -177,18 +176,6 @@ const useNeighborhoodPreview = () => {
       ),
     [areas, destination],
   );
-  // 기본 보기는 통근이 짧고 거래가 많은 추천 동만 칠한다. `전체 보기`를 켜면 조건에 맞는 동을 모두 칠한다.
-  const [viewMode, setViewMode] = useState<AreaViewMode>('recommended');
-  const recommendedAreas = useMemo(
-    () => pickRecommendedAreas(sortedAreas, appliedMaxRent),
-    [sortedAreas, appliedMaxRent],
-  );
-  const recommendedCodes = useMemo(
-    () => new Set(recommendedAreas.map((area) => area.adminDongCode)),
-    [recommendedAreas],
-  );
-  // 추천할 동이 하나도 없으면(모두 거래가 적은 동) 빈 지도 대신 전체를 칠한다.
-  const appliedViewMode: AreaViewMode = recommendedAreas.length === 0 ? 'all' : viewMode;
   const analytics = useNeighborhoodAnalytics({
     mock: isMockData,
     analyzing: phase === 'analyzing',
@@ -238,8 +225,8 @@ const useNeighborhoodPreview = () => {
   });
   // 월세 조건 밖 동네도 지도에서 빼지 않고 회색으로 깔아, 가깝지만 비싸서 빠진 동네가 어디인지 보이게 한다. 랭킹에는 넣지 않는다.
   // 월세 시세가 없는 동네는 조건과 상관없이 점선 테두리 회색으로 그리고 라벨에 `월세 정보 없음`을 적는다.
-  const allRegions = useMemo(() => {
-    const inRent = new Set(areas?.map((area) => area.adminDongCode));
+  const inRentCodes = useMemo(() => new Set(areas?.map((area) => area.adminDongCode)), [areas]);
+  const regions = useMemo(() => {
     return (allAreas ?? []).map((area) =>
       area.rent === null
         ? {
@@ -249,7 +236,7 @@ const useNeighborhoodPreview = () => {
             appearance: NO_RENT_COLOR,
             drawStage: commuteBand(area.commuteMinutes),
           }
-        : inRent.has(area.adminDongCode)
+        : inRentCodes.has(area.adminDongCode)
           ? {
               ...commuteAreaToRegion(area),
               summary: undefined,
@@ -265,17 +252,7 @@ const useNeighborhoodPreview = () => {
               drawStage: OUT_OF_RENT_DRAW_STAGE,
             },
     );
-  }, [allAreas, areas]);
-  // 추천 보기에서는 추천 동만 칠한다. 고른 동은 추천 밖이어도(목록, 주소로 고른 동) 지도에서 찾을 수 있게 남긴다.
-  const selectedCode = selected?.adminDongCode ?? null;
-  const regions = useMemo(
-    () =>
-      appliedViewMode === 'all'
-        ? allRegions
-        : allRegions.filter((region) => recommendedCodes.has(region.id) || region.id === selectedCode),
-    [allRegions, appliedViewMode, recommendedCodes, selectedCode],
-  );
-  const shownAreas = appliedViewMode === 'all' ? sortedAreas : recommendedAreas;
+  }, [allAreas, inRentCodes]);
   const analyzePoint = (point: typeof mapCandidate) => {
     analytics.startSearch({ maxMinutes, maxTransfers, maxRent });
     // 본 방 기록에서 매물마다 이 장소까지 통근 시간을 보여 주려고 기억한다.
@@ -408,19 +385,6 @@ const useNeighborhoodPreview = () => {
     topAreas: areas?.slice(0, 5) ?? [],
     /** 이번 검색으로 받은 동네(월세 조건까지 맞는 동네) 전체. 통근 시간 짧은 순, 같으면 출퇴근 장소에서 가까운 순이다. */
     resultAreas: sortedAreas,
-    /** 지금 보기(추천, 전체)에서 목록과 지도 뱃지 줄에 늘어놓는 동네. 추천 보기는 추천 동만, 전체 보기는 `resultAreas`다. */
-    shownAreas,
-    /** 결과 지도 보기. 추천할 동이 없으면 늘 `all`이다. */
-    viewMode: appliedViewMode,
-    /** 추천 동 수. */
-    recommendedAreaCount: recommendedAreas.length,
-    /** 추천 동이 없거나 결과 전체가 추천이면 보기를 바꿔도 지도가 같아 전환을 숨긴다. */
-    canChangeViewMode: recommendedAreas.length > 0 && recommendedAreas.length < sortedAreas.length,
-    changeViewMode: (mode: AreaViewMode) => {
-      if (mode === appliedViewMode) return;
-      setViewMode(mode);
-      analytics.changeViewMode(mode, { recommendedCount: recommendedAreas.length, resultCount: sortedAreas.length });
-    },
     /** 월세 조건까지 맞는 동네 수. 지도의 회색(월세 조건 밖) 동네는 세지 않는다. */
     matchedAreaCount: areas?.length ?? 0,
     selectedStation,
@@ -605,16 +569,13 @@ const useNeighborhoodPreview = () => {
     selectRegion: (id: string | null, options?: { openDetails?: boolean; focus?: 'route' | 'area' | 'none' }) => {
       // 회색(월세 조건 밖) 동네도 지도에서 고를 수 있어 받은 동네 전체에서 찾는다.
       const area = allAreas?.find((area) => area.adminDongCode === id);
-      if (area) {
-        const rank = sortedAreas.findIndex((item) => item.adminDongCode === area.adminDongCode);
+      if (area)
         analytics.selectArea({
           adminDongCode: area.adminDongCode,
-          rank: rank === -1 ? null : rank + 1,
           transactionCount: area.rent?.transactionCount ?? null,
-          isRecommended: recommendedCodes.has(area.adminDongCode),
-          viewMode: appliedViewMode,
+          // 지도에서 `추천` 배지를 단 동(월세 조건 안이고 거래가 활발한 동)인지. 배지와 같은 기준이다.
+          isRecommended: inRentCodes.has(area.adminDongCode) && hasActiveRentTrades(area),
         });
-      }
       // 동네를 골라도 지도의 확대 단계와 위치는 바꾸지 않는다. 카드만 띄운다(`focus` 옵션은 호출부 호환용으로만 남긴다).
       setSelectedId(id);
       setSelectedStopId(area?.stations[0]?.stopId ?? null);

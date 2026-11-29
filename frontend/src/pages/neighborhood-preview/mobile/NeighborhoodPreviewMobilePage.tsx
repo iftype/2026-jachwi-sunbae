@@ -24,7 +24,6 @@ import { MOBILE_AREA_SHEET_PERCENT, mobileMapViewport } from '../model/resultMap
 import type { NeighborhoodFilterField } from '../NeighborhoodFilters';
 import { NeighborhoodFilterPicker } from '../NeighborhoodFilters';
 import AnalysisOverlay from '../ui/analysis-overlay/AnalysisOverlay';
-import AreaViewToggle from '../ui/area-view-toggle/AreaViewToggle';
 import CommuteDestinationField from '../ui/commute-destination-field/CommuteDestinationField';
 import CommuteLegend from '../ui/commute-legend/CommuteLegend';
 import CriteriaSummary from '../ui/criteria-summary/CriteriaSummary';
@@ -84,7 +83,7 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
     // 시트를 닫아 둔 동네 안을 다시 찍으면 그 동네 시트를 다시 연다.
     onSelectedRegionTap: isAreaSheetDismissed ? () => setDismissedAreaCode(null) : undefined,
   });
-  const { isResultMap, showsBookmarkOnly, mapProps, places, closeLayers } = mapView;
+  const { isResultMap, mapProps, places, closeLayers } = mapView;
   const recordArea = preview.selected ?? preview.topAreas[0];
   const summary = (
     <CriteriaSummary preview={preview} isRentOpen={isRentOpen} onToggleRent={() => setIsRentOpen((open) => !open)} />
@@ -337,15 +336,6 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
                 <div className={styles.legendSlot}>
                   <CommuteLegend maxMinutes={preview.maxMinutes} className={styles.legend} showsNoRent={false} />
                 </div>
-                {/* 찜한 동네만 보는 동안에는 추천 동네를 지도에서 걷으므로 보기 전환도 숨긴다. */}
-                {preview.canChangeViewMode && !showsBookmarkOnly && (
-                  <AreaViewToggle
-                    mode={preview.viewMode}
-                    recommendedCount={preview.recommendedAreaCount}
-                    totalCount={preview.matchedAreaCount}
-                    onChange={preview.changeViewMode}
-                  />
-                )}
               </div>
             </header>
             {!infoSubject && locateControls(styles.locateCorner)}

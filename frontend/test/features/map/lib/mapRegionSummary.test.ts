@@ -1,7 +1,9 @@
 import { fireEvent } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
+import { pickVisibleChips } from '@/features/map/lib/mapRegionChips';
 import {
+  createRegionChipElement,
   createRegionRentLabelElement,
   createRegionSummaryElement,
   regionLabelPosition,
@@ -106,4 +108,37 @@ it('찜한 동네 이름표는 동 이름 옆에 월세 시세를 붙이고, 시
   const plain = createRegionRentLabelElement(bookmark, false, vi.fn());
   expect(plain.querySelector('small')).toBeNull();
   expect(plain).toHaveAttribute('aria-label', '샘플동');
+});
+
+it('추천 동의 월세 라벨과 휴대폰 이름표는 동 이름 앞에 `추천` 배지를 붙이고 추천이라고 읽어 주며, 추천이 아닌 동은 그대로 둔다', () => {
+  const rentLabel = { price: '55만', count: 120, sparse: false, filteredOut: false, commute: '9분' };
+  const recommended = { ...region, summary: undefined, rentLabel: { ...rentLabel, recommended: true } };
+  const label = createRegionRentLabelElement(recommended, false, vi.fn());
+  expect(label.querySelector('strong > em')).toHaveTextContent('추천');
+  expect(label.querySelector('strong > em')).toHaveAttribute('aria-hidden', 'true');
+  expect(label.dataset.recommended).toBe('true');
+  expect(label).toHaveAttribute('aria-label', '추천 샘플동 통근 9분 월세 55만, 거래 120건');
+  const chip = createRegionChipElement(recommended, false, vi.fn());
+  expect(chip).toHaveTextContent('추천샘플동9분');
+  expect(chip.getAttribute('aria-label')).toMatch(/^추천 샘플동/);
+  const plain = { ...region, summary: undefined, rentLabel: { ...rentLabel, recommended: false } };
+  expect(createRegionRentLabelElement(plain, false, vi.fn()).querySelector('em')).toBeNull();
+  expect(createRegionChipElement(plain, false, vi.fn())).toHaveTextContent('샘플동9분');
+  expect(createRegionChipElement(plain, false, vi.fn())).not.toHaveTextContent('추천');
+});
+
+it('휴대폰 이름표 겹침 계산은 `추천` 배지 너비까지 넣어, 배지 때문에 넓어진 이름표끼리 겹쳐 보이지 않게 한다', () => {
+  // 같은 위도에서 경도만 조금 다른 두 동. 배지가 없으면 나란히 보이고, 배지가 붙으면 넓어져 하나만 남는다.
+  const chipRegion = (id: string, longitude: number, recommended: boolean): MapRegion => ({
+    id,
+    name: '역삼1동',
+    center: { latitude: 37.5, longitude },
+    paths: [],
+    rentLabel: { price: '55만', count: 100, sparse: false, filteredOut: false, commute: '5분', recommended },
+  });
+  const level = 3;
+  const plain = [chipRegion('a', 127.03, false), chipRegion('b', 127.03145, false)];
+  const badged = [chipRegion('a', 127.03, true), chipRegion('b', 127.03145, true)];
+  expect(pickVisibleChips(plain, null, level).size).toBe(2);
+  expect(pickVisibleChips(badged, null, level).size).toBe(1);
 });
