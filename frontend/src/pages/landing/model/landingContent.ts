@@ -10,6 +10,8 @@ import compareScreen from '../assets/landing-compare.webp';
 import exploreScreen from '../assets/landing-explore.webp';
 import memoScreen from '../assets/landing-memo.webp';
 import recordsScreen from '../assets/landing-records.webp';
+import roadviewScreen from '../assets/landing-roadview.webp';
+import roadviewMobileScreen from '../assets/landing-roadview-mobile.webp';
 
 /** 서비스의 두 축. 자취할 동네를 찾는 것과, 직접 본 방을 기록하고 비교하는 것. */
 export const HERO_TITLE = ['자취할 동네를 찾고,', '본 방은 기록하고 비교해요'] as const;
@@ -114,6 +116,20 @@ export const STORIES: Story[] = [
     screen: recordsScreen,
     mobileScreen: recordsMobileScreen,
     screenAlt: '본 방 목록과 지도 위 매물 핀이 함께 보이는 기록 화면',
+  },
+  {
+    id: 'roadview',
+    tone: 'record',
+    title: '사진이 없어도 그 집 앞 골목을 미리 봐요',
+    description: '사진 없이 기록한 방도 상세를 열면 그 집을 바라보는 로드뷰가 떠요.',
+    points: [
+      { lead: '매물 쪽으로 돌려 둔 ', strong: '집 앞 로드뷰' },
+      { lead: '지도 위 부채꼴로 ', strong: '보고 있는 방향 표시' },
+      { lead: '촬영 시기와 ', strong: '매물까지 거리' },
+    ],
+    screen: roadviewScreen,
+    mobileScreen: roadviewMobileScreen,
+    screenAlt: '회기역 원룸 상세 위쪽에 건물 현관을 바라보는 로드뷰가, 옆 지도에 매물 쪽 시야 부채꼴이 보이는 화면',
   },
   {
     id: 'memo',
