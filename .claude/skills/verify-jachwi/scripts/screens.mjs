@@ -85,12 +85,6 @@ export const SCREENS = [
     route: '/cheap-meals/:mealTab?',
     moment: { label: '착한가격 가게 수', selector: 'h2', text: '착한가격 가게\\s*\\d+곳' },
   },
-  {
-    name: 'guide',
-    url: '/guide',
-    route: '/guide',
-    moment: { label: '사용 방법 제목(화면 제목)', selector: 'h1', text: '사용 방법' },
-  },
   { name: 'landing', url: '/landing', route: '/landing' },
   { name: 'privacy', url: '/privacy', route: '/privacy' },
 ];

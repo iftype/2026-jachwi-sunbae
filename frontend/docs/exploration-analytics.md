@@ -10,8 +10,7 @@
 
 - `useNeighborhoodPreview`: 검색 실행·재시도·동네 선택·정류장 변경을 수집한다. 검색 응답은 시도당 한 번만 기록한다.
 - 월세·경로 상세 페이지: 실제 정보 표시와 실패를 구분하고 기존 공개 라우팅을 유지한다.
-- `UsageGuidePage`: `useUsageGuideViewTracking`으로 방문 이벤트 중복을 막는다.
-- `UsageDemo`: 이벤트를 보내지 않는다. 시나리오 영상 재생을 실제 기능 사용으로 기록하지 않는다. 예전 `usage_guide_demo_interacted`는 이전 기간 비교에만 쓴다.
+- 사용 가이드 튜토리얼(`TutorialHost`, `TutorialTour`): 시작은 `LogScreen`으로 한 번만 보내고, 영역 건너뛰기와 끝냄을 보낸다. 예전 사용 방법 화면의 `usage_guide_viewed`와 `usage_guide_demo_interacted`는 이전 기간 비교에만 쓴다.
 - 예전 랜딩의 `landing_page_viewed`, `service_introduction_viewed`, `landing_cta_clicked`, `landing_demo_interacted`는 더 이상 보내지 않는다. 이전 기간 데이터를 볼 때만 쓴다.
 - 새 랜딩(`/landing`)은 진입(`landing_viewed`)과 앱 스토어(`landing_app_store_clicked`), 웹 바로가기(`landing_web_start_clicked`) 클릭을 보낸다.
 - 서비스 안(홈 푸터의 `자취선배 소개`)에서 랜딩으로 가면 주소는 `/landing` 그대로 두고 라우터 state로 진입 위치를 넘긴다. 그래서 `$pageview` 경로는 광고 유입과 같고, 랜딩 이벤트의 `entry`로 서비스 안 진입을 가른다. 광고 유입 지표는 `entry=direct`로 거른다.
@@ -30,8 +29,12 @@
 
 | 이벤트                               | 발생 시점                                                                                                                   | 주요 추가 속성                                                                                 |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `usage_guide_viewed`                 | 사용 방법 진입, StrictMode 중복 제외                                                                                        | 없음                                                                                           |
+| `usage_guide_viewed`                 | 더 이상 보내지 않음. 예전 사용 방법 화면 진입                                                                               | 없음                                                                                           |
 | `usage_guide_demo_interacted`        | 더 이상 보내지 않음. 예전 시연의 탐색 모드 버튼 직접 조작                                                                   | `action`, 미리 정한 `value`                                                                    |
+| `tutorial_started`                   | 사용 가이드 튜토리얼 시작(`사용방법` 메뉴, `/guide`, `/about`), StrictMode 중복 제외                                        | 없음                                                                                           |
+| `tutorial_section_skipped`           | 튜토리얼 `건너뛰기`로 영역을 넘김                                                                                           | `section=finder/bookmark/record/edit/memo`                                                     |
+| `tutorial_completed`                 | 튜토리얼 마지막 단계에서 `완료`                                                                                             | `step`                                                                                         |
+| `tutorial_closed`                    | 튜토리얼을 `끝내기`, Esc, 마지막 영역 건너뛰기로 닫음                                                                       | `step`                                                                                         |
 | `landing_viewed`                     | 랜딩 진입                                                                                                                   | `entry=direct/home_footer`                                                                     |
 | `landing_app_store_clicked`          | 랜딩의 App Store, Google Play 배지 클릭. 앱 안에서는 배지를 숨긴다                                                          | `store=app_store/google_play`, `position=top/bottom`, `entry`                                  |
 | `landing_web_start_clicked`          | 랜딩의 웹에서 바로 시작하기 클릭. 서비스 안에서 들어왔으면 서비스로 돌아가기 클릭                                           | `position=top/bottom`, `entry`                                                                 |

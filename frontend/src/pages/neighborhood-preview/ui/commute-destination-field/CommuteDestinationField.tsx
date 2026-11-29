@@ -52,6 +52,7 @@ const CommuteDestinationField = ({ preview, disabled = false }: Props) => {
       className={styles.field}
       aria-label="출퇴근 장소"
       data-search-root
+      data-tutorial="finder-destination"
       onFocus={() => {
         if (!hasChosenMapPoint) dropdown.open();
       }}

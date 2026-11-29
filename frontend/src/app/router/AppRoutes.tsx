@@ -5,6 +5,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import PublicExploreLayout from '@/app/layouts/public-explore-layout/PublicExploreLayout';
 import RecordsPageSkeleton from '@/pages/design-records/RecordsPageSkeleton';
 import NeighborhoodPageSkeleton from '@/pages/neighborhood-preview/NeighborhoodPageSkeleton';
+import { TUTORIAL_START_STATE } from '@/features/onboarding/lib/tutorialStart';
 import useIsDesktop from '@/shared/lib/hooks/useIsDesktop';
 import {
   ABOUT_PATH,
@@ -45,7 +46,6 @@ const AddressSearchPage = lazy(() => import('@/pages/address-search/AddressSearc
 const UnifiedMapPage = lazy(() => import('@/pages/unified-map/UnifiedMapPage'));
 const NeighborhoodPreviewPage = lazy(() => import('@/pages/neighborhood-preview/NeighborhoodPreviewPage'));
 const NeighborhoodRoutePage = lazy(() => import('@/pages/neighborhood-preview/NeighborhoodRoutePage'));
-const UsageGuidePage = lazy(() => import('@/pages/usage-guide/UsageGuidePage'));
 const LandingPage = lazy(() => import('@/pages/landing/LandingPage'));
 const PrivacyPage = lazy(() => import('@/pages/privacy/PrivacyPage'));
 const OAuthCompletePage = lazy(() => import('@/pages/oauth-complete/OAuthCompletePage'));
@@ -119,7 +119,6 @@ const AppRoutes = () => {
         <Route path={EXPLORE_NEARBY_PATH} element={lazyPage(<NearbyAnalysisPage />)} />
       </Route>
       <Route element={lazyPage(<PropertyAppLayout />)}>
-        <Route path={GUIDE_PATH} element={lazyPage(<UsageGuidePage />)} />
         <Route
           path={ROUTE_PATTERNS.legacyNeighborhoodsMap}
           element={<LegacyNeighborhoodRoute base={NEIGHBORHOODS_PATH} />}
@@ -128,7 +127,9 @@ const AppRoutes = () => {
       </Route>
       {/* 생활권 탐색 광고 랜딩. 회원이 아니어도 보고, 웹으로 시작하면 홈으로 잇는다. */}
       <Route path={LANDING_PATH} element={lazyPage(<LandingPage />)} />
-      <Route path={ABOUT_PATH} element={<Navigate to={GUIDE_PATH} replace />} />
+      {/* 사용 가이드는 따로 화면을 두지 않고 기록 지도에서 튜토리얼을 바로 연다. 예전 소개 주소도 같다. */}
+      <Route path={GUIDE_PATH} element={<Navigate to={RECORDS_PATH} replace state={TUTORIAL_START_STATE} />} />
+      <Route path={ABOUT_PATH} element={<Navigate to={RECORDS_PATH} replace state={TUTORIAL_START_STATE} />} />
       <Route path={PRIVACY_PATH} element={lazyPage(<PrivacyPage />)} />
       {/* OAuth 콜백 뒤 돌아오는 곳. 새 쿠키로 다시 로그인해 결과를 정하고 마이로 보낸다. */}
       <Route path={OAUTH_COMPLETE_PATH} element={lazyPage(<OAuthCompletePage />)} />

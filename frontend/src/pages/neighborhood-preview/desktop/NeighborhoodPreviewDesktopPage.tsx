@@ -164,7 +164,11 @@ const NeighborhoodPreviewDesktopPage = ({ preview }: Props) => {
     </section>
   );
   const foundList = (
-    <aside className={isDocked ? styles.areaPanelDocked : styles.areaPanel} aria-label="동네 찾기 결과">
+    <aside
+      className={isDocked ? styles.areaPanelDocked : styles.areaPanel}
+      aria-label="동네 찾기 결과"
+      data-tutorial="finder-results"
+    >
       {!preview.isPublicExplore && (
         <MapListHeader className={isDocked ? undefined : styles.listHeader} center={<MapHeaderWeather />}>
           {/* 지도 검색: 고른 장소로 지도를 옮기고 검색 핀을 찍는다. 출퇴근 장소와 통근 분석은 바꾸지 않는다(출퇴근 장소는 아래 조건 칸에서 따로 정한다). */}
