@@ -21,7 +21,7 @@ export const TUTORIAL_SECTION_LABELS: Record<TutorialSection, string> = {
 export type TutorialScreen = 'records' | 'neighborhoods' | 'property';
 
 /**
- * 단계를 마치는 조건. 사용자가 빛나는 요소를 직접 써서 실제 동작이 일어나면 다음 단계로 넘어간다.
+ * 단계를 마치는 조건. 사용자가 강조한 요소를 직접 써서 실제 동작이 일어나면 다음 단계로 넘어간다.
  * `click`은 가리킨 요소를 눌렀을 때, `appear`는 그 동작의 결과로 요소가 생겼을 때(장소를 고름 등),
  * `route`는 그 동작으로 화면 주소가 바뀌었을 때(매물 상세가 열림 등)다. 어느 단계든 카드의 `다음`으로도 넘길 수 있다.
  */
@@ -60,7 +60,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     advance: { kind: 'click' },
     selfNavigates: true,
     title: '출퇴근 시간으로 동네를 찾아요',
-    body: '회사나 학교까지 대중교통으로 몇 분 걸리는지로 살 동네를 골라요. 빛나는 버튼을 눌러 시작해요.',
+    body: '회사나 학교까지 걸리는 시간으로 살 동네를 골라요. “출퇴근 시간으로 동네 찾기”를 눌러 시작해요.',
+    desktopBody: '회사나 학교까지 걸리는 시간으로 살 동네를 골라요. 왼쪽 메뉴의 “동네 찾기”를 눌러 시작해요.',
   },
   {
     id: 'finder-destination',
@@ -69,7 +70,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     targets: [target('finder-destination')],
     advance: { kind: 'appear', selectors: [`${target('finder-destination')}[data-chosen]`] },
     title: '출퇴근 장소를 골라요',
-    body: '학교나 회사를 검색해 고르거나 “지도에서 선택”을 눌러 지도에서 직접 골라요.',
+    body: '학교나 회사를 검색해 골라요. “지도에서 선택”을 누르면 지도에서 직접 골라요.',
   },
   {
     id: 'finder-submit',
@@ -78,7 +79,8 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     targets: [target('finder-submit')],
     advance: { kind: 'click' },
     title: '조건을 정하고 찾아요',
-    body: '통근 시간, 환승 횟수, 월세를 정하고 빛나는 찾기 버튼을 눌러요.',
+    body: '통근, 환승, 월세를 정하고 맨 아래 “…에서 찾기”를 눌러요.',
+    desktopBody: '통근 시간과 환승 횟수를 정하고 “이 조건으로 동네 찾기”를 눌러요.',
   },
   {
     id: 'finder-results',
@@ -88,7 +90,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     // 동네를 골라 그 동네 카드(찜 별)가 나오면 넘어간다. 지도를 끌거나 빈 곳을 누른 것으로는 넘어가지 않는다.
     advance: { kind: 'appear', selectors: AREA_BOOKMARK },
     title: '결과에서 동네를 골라 봐요',
-    body: '조건 안에 드는 동네가 칠해져요. 마음에 드는 동네를 눌러 가는 길과 월세 시세를 봐요.',
+    body: '조건에 맞는 동네가 지도에 칠해져요. 칠해진 동네를 눌러 가는 길과 월세를 봐요.',
     missingNote: '출퇴근 장소를 골라 찾으면 여기에 결과가 나와요.',
   },
   {
@@ -98,7 +100,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     targets: AREA_BOOKMARK,
     advance: { kind: 'click' },
     title: '마음에 드는 동네는 찜해요',
-    body: '빛나는 별을 눌러 이 동네를 찜해요. 찜한 동네는 지도의 “찜” 버튼으로 모아 봐요.',
+    body: '동네 이름 옆 별을 눌러 찜해요. 찜한 동네는 지도의 “찜”에서 모아 봐요.',
     missingNote: '결과에서 동네를 고르면 동네 카드에 별이 나와요.',
   },
   {
@@ -119,7 +121,7 @@ export const TUTORIAL_STEPS: readonly TutorialStep[] = [
     targets: ['[aria-label^="매물 이름 "]', '[aria-label^="보증금 / 월세 "]'],
     advance: { kind: 'click' },
     title: '고칠 항목을 바로 눌러요',
-    body: '빛나는 항목을 누르면 그 자리에서 바로 고쳐져요. 보증금과 월세, 주소도 같은 방법으로 고쳐요.',
+    body: '“매물 이름”이나 “보증금 / 월세”를 누르면 그 자리에서 바로 고쳐요. 주소도 같은 방법으로 고쳐요.',
   },
 ];
 
