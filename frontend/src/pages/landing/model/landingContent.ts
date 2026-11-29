@@ -129,7 +129,7 @@ export const STORIES: Story[] = [
     ],
     screen: roadviewScreen,
     mobileScreen: roadviewMobileScreen,
-    screenAlt: '회기역 원룸 상세 위쪽에 건물 현관을 바라보는 로드뷰가, 옆 지도에 매물 쪽 시야 부채꼴이 보이는 화면',
+    screenAlt: '신림동 원룸 상세 위쪽에 빌라 입구를 바라보는 로드뷰가, 옆 지도에 매물 쪽 시야 부채꼴이 보이는 화면',
   },
   {
     id: 'memo',
