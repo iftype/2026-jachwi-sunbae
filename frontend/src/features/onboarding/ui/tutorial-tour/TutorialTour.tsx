@@ -1,4 +1,4 @@
-import { css, keyframes } from '@emotion/css';
+import { css } from '@emotion/css';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
@@ -65,8 +65,8 @@ const placeCard = (rect: ElementRect | null, isDesktop: boolean): CardPlacement 
 };
 
 /**
- * 사용 가이드 튜토리얼. 단계마다 실제로 누를 요소를 빛나는 테두리로 강조하고 나머지는 아주 옅게 덮은 뒤, 옆에 설명 카드를 띄운다.
- * 덮개는 누름을 막지 않는다. 사용자가 빛나는 요소를 직접 누르면 실제 동작이 일어나고 튜토리얼은 다음 단계로 넘어간다
+ * 사용 가이드 튜토리얼. 단계마다 실제로 누를 요소를 파란 테두리로 강조하고 나머지는 아주 옅게 덮은 뒤, 옆에 설명 카드를 띄운다.
+ * 덮개는 누름을 막지 않는다. 사용자가 강조한 요소를 직접 누르면 실제 동작이 일어나고 튜토리얼은 다음 단계로 넘어간다
  * (단계마다 마치는 조건은 `TutorialStep.advance`). 동작 없이 넘기려면 `다음`을 누르면 다음 단계 화면으로 옮기고,
  * `끝내기`와 Esc는 언제든 닫는다. 마지막 단계는 `완료`로 닫는다.
  */
@@ -86,7 +86,7 @@ const TutorialTour = ({ onClose }: Props) => {
   const step = TUTORIAL_STEPS[index] ?? TUTORIAL_STEPS[0];
   const rect = useElementRect(step.targets);
   const isLast = index === TUTORIAL_STEPS.length - 1;
-  // 사용자가 빛나는 요소로 실제 동작을 마쳤는지. 동작이 화면을 바꾸면(동네 찾기 지도, 매물 상세) 튜토리얼은 그 화면을 그대로 따라간다.
+  // 사용자가 강조한 요소로 실제 동작을 마쳤는지. 동작이 화면을 바꾸면(동네 찾기 지도, 매물 상세) 튜토리얼은 그 화면을 그대로 따라간다.
   const advance = step.advance;
   const hasAppeared = useElementRect(advance.kind === 'appear' ? advance.selectors : NO_SELECTORS) !== null;
   const hasRouted = advance.kind === 'route' && advance.pattern.test(pathname);
@@ -109,7 +109,7 @@ const TutorialTour = ({ onClose }: Props) => {
     if (!isOnTutorialScreen(nextStep.screen, pathname)) navigate(tutorialScreenPath(nextStep.screen, propertyPath));
   };
 
-  // 빛나는 요소를 누르면 누름은 그대로 그 요소에 가서 실제 동작이 일어나고, 튜토리얼은 다음 단계로 넘어간다.
+  // 강조한 요소를 누르면 누름은 그대로 그 요소에 가서 실제 동작이 일어나고, 튜토리얼은 다음 단계로 넘어간다.
   useDocumentClick((event) => {
     if (advance.kind !== 'click' || !(event.target instanceof Element)) return;
     if (event.target.closest(step.targets.join(', ')) === null) return;
@@ -120,7 +120,7 @@ const TutorialTour = ({ onClose }: Props) => {
   });
 
   const placement = placeCard(rect, isDesktop);
-  // 가리킬 요소가 없으면 화면 가운데의 크기 없는 점으로 두어 화면 전체를 옅게 덮는다. 요소가 생기면 그 자리로 미끄러지듯 옮겨 간다.
+  // 가리킬 요소가 없으면 화면 가운데의 크기 없는 점으로 두어 화면 전체를 옅게 덮는다. 요소가 생기면 그 자리에 바로 그린다.
   const spotlight =
     rect === null
       ? { top: window.innerHeight / 2, left: window.innerWidth / 2, width: 0, height: 0 }
@@ -134,8 +134,8 @@ const TutorialTour = ({ onClose }: Props) => {
 
   return (
     <div className={styles.layer}>
-      {/* 강조 칸은 단계가 바뀌어도 하나를 그대로 두어 다음 요소로 자리와 크기가 이어서 옮겨 간다.
-          가운데는 비어 있어 아래의 실제 요소가 그대로 보이고 눌린다. 테두리가 빛나 누를 곳을 알린다. */}
+      {/* 강조 칸은 단계가 바뀌면 다음 요소 자리에 바로 옮긴다.
+          가운데는 비어 있어 아래의 실제 요소가 그대로 보이고 눌린다. 파란 테두리로 누를 곳을 알린다. */}
       <div className={styles.spotlight} data-empty={rect === null || undefined} aria-hidden="true" style={spotlight} />
       <section
         key={step.id}
@@ -176,38 +176,6 @@ const TutorialTour = ({ onClose }: Props) => {
   );
 };
 
-/* 튜토리얼이 처음 뜰 때 어둡게 덮는 층이 서서히 나타난다. */
-const fadeIn = keyframes`
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-`;
-
-/* 누를 곳을 알리는 빛이 테두리에서 바깥으로 천천히 번진다. */
-const glow = keyframes`
-  from {
-    box-shadow: 0 0 0 0 rgb(107 154 230 / 70%);
-  }
-  to {
-    box-shadow: 0 0 0 10px rgb(107 154 230 / 0%);
-  }
-`;
-
-/* 단계마다 카드가 새로 그려지며 살짝 떠오르듯 나타난다. */
-const cardIn = keyframes`
-  from {
-    opacity: 0;
-    transform: translateY(6px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-`;
-
 const styles = {
   /* 덮개는 누름을 그대로 아래 화면에 넘겨, 설명을 보며 가리킨 요소를 바로 써 볼 수 있다. 카드만 누름을 받는다. */
   layer: css`
@@ -216,14 +184,10 @@ const styles = {
     inset: 0;
     z-index: 1100;
     pointer-events: none;
-    animation: ${fadeIn} 200ms ease-out;
-
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
   `,
 
-  /* 가운데는 비워 실제 요소가 그대로 보이고 눌린다. 바깥은 아주 옅게만 덮어 화면이 막힌 느낌이 들지 않게 한다. */
+  /* 가운데는 비워 실제 요소가 그대로 보이고 눌린다. 바깥은 아주 옅게만 덮어 화면이 막힌 느낌이 들지 않게 한다.
+     단계가 바뀌면 움직이지 않고 다음 요소 자리에 바로 그린다(움직임이 어지럽다는 의견으로 애니메이션을 두지 않는다). */
   spotlight: css`
     label: TutorialTour-spotlight;
     position: fixed;
@@ -231,38 +195,12 @@ const styles = {
     box-shadow:
       0 0 0 3px var(--color-brand-blue),
       0 0 0 9999px rgb(17 20 28 / 22%);
-    transition:
-      top 220ms ease,
-      left 220ms ease,
-      width 220ms ease,
-      height 220ms ease,
-      box-shadow 220ms ease;
 
-    &::after {
-      position: absolute;
-      inset: -3px;
-      border-radius: inherit;
-      animation: ${glow} 1.6s ease-out infinite;
-      content: '';
-    }
-
-    /* 가리킬 요소가 없을 때는 테두리와 빛을 감춰 화면 전체가 고르게 옅게 덮인다. */
+    /* 가리킬 요소가 없을 때는 테두리를 감춰 화면 전체가 고르게 옅게 덮인다. */
     &[data-empty] {
       box-shadow:
         0 0 0 0 transparent,
         0 0 0 9999px rgb(17 20 28 / 22%);
-
-      &::after {
-        animation: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: none;
-
-      &::after {
-        animation: none;
-      }
     }
   `,
 
@@ -277,11 +215,6 @@ const styles = {
     box-shadow: var(--shadow-dialog);
     color: var(--color-ink);
     pointer-events: auto;
-    animation: ${cardIn} 200ms ease-out;
-
-    @media (prefers-reduced-motion: reduce) {
-      animation: none;
-    }
 
     &[data-desktop] {
       right: auto;

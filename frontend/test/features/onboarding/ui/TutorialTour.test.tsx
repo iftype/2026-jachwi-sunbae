@@ -96,7 +96,7 @@ describe('TutorialTour', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('출퇴근 장소를 골라 찾으면 여기에 결과가 나와요.');
   });
 
-  it('빛나는 요소를 직접 누르면 원래 동작은 그대로 일어나고 다음 단계로 넘어간다', async () => {
+  it('강조한 요소를 직접 누르면 원래 동작은 그대로 일어나고 다음 단계로 넘어간다', async () => {
     const onEntry = vi.fn();
     const element = document.createElement('button');
     element.setAttribute('data-tutorial', 'finder-entry');
