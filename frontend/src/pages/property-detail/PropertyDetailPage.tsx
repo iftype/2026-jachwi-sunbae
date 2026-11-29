@@ -496,6 +496,9 @@ const styles = {
     label: PropertyDetailPage-infoPanel;
     position: relative;
     z-index: 1;
+    /* 위 대표 영역의 로드뷰(WebGL)가 다시 그려질 때 겹친 둥근 모서리와 버튼이 함께 깜빡이지 않게 쌓임 맥락을 따로 둔다.
+       transform은 쓰지 않는다. 안쪽 고정 위치 요소의 기준이 바뀐다. */
+    isolation: isolate;
     margin: -2rem -1rem 0;
     padding: 1rem 1rem 1.5rem;
     border-radius: var(--radius-lg) var(--radius-lg) 0 0;

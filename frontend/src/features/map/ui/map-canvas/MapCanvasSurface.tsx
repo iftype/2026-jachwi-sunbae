@@ -67,6 +67,7 @@ const MapCanvas = ({
   selectedRegionId,
   onSelectRegion: onSelectRegionProp,
   onHoverRegion,
+  roadviewSight,
 }: MapCanvasProps) => {
   // 첫 안내 말풍선은 지도의 다른 곳을 누르는 것과 같이, 마커나 구역을 눌러도 확인을 기다리지 않고 닫힌다.
   const onSelectMarker = onSelectMarkerProp
@@ -122,6 +123,7 @@ const MapCanvas = ({
     selectedRegionId,
     onSelectRegion,
     onHoverRegion,
+    roadviewSight,
   });
   // 지도가 금방 준비되면 불러오는 중 안내 없이 바로 보여 주고, 오래 걸릴 때만 알린다.
   const isMapLoadingVisible = useDelayedLoading(isLoading);

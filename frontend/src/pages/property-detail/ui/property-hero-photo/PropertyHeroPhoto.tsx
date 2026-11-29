@@ -1,6 +1,7 @@
 import { css } from '@emotion/css';
 import { Link } from 'react-router-dom';
 
+import useRoadviewSight from '@/features/map/hooks/useRoadviewSight';
 import { propertyBackLabel } from '@/features/property/lib/propertyNavigation';
 import type { PropertyPhotoPreview } from '@/features/property/model/Property';
 import AuthenticatedPhoto from '@/features/property/ui/authenticated-photo/AuthenticatedPhoto';
@@ -30,43 +31,47 @@ const PropertyHeroPhoto = ({
   backState,
   showBackButton = true,
   onOpen,
-}: PropertyHeroPhotoProps) => (
-  <section className={styles.section} aria-label="대표 사진">
-    {photos.length > 0 ? (
-      <button
-        type="button"
-        className={styles.button}
-        aria-label={`${propertyName} 대표 사진 크게 보기`}
-        onClick={onOpen}
-      >
-        <AuthenticatedPhoto
-          propertyId={propertyId}
-          photoId={photos[0].photoId}
-          contentUrl={photos[0].contentUrl}
-          alt={`${propertyName} 대표 사진`}
-          className={styles.photo}
-        />
-      </button>
-    ) : (
-      // 사진이 없으면 매물 자리의 로드뷰를 보인다. 로드뷰가 없거나 불러오는 동안은 기본 이미지가 보인다. 사진 추가 버튼은 일단 두지 않는다.
-      <div className={`${styles.button} ${styles.emptyButton}`}>
-        <PropertyPlaceholderPhoto className={styles.photo} alt="기본 매물 이미지" />
-        {location !== null && (
-          <PropertyRoadview
-            key={`${location.latitude},${location.longitude}`}
-            latitude={location.latitude}
-            longitude={location.longitude}
+}: PropertyHeroPhotoProps) => {
+  // 사진 없는 매물에 로드뷰가 뜨면 대표 영역을 키워 둘러볼 만큼 보이게 한다. 사진과 기본 이미지는 지금 높이 그대로다.
+  const hasRoadview = useRoadviewSight() !== null && photos.length === 0;
+  return (
+    <section className={styles.section} aria-label="대표 사진" data-roadview={hasRoadview ? 'true' : undefined}>
+      {photos.length > 0 ? (
+        <button
+          type="button"
+          className={styles.button}
+          aria-label={`${propertyName} 대표 사진 크게 보기`}
+          onClick={onOpen}
+        >
+          <AuthenticatedPhoto
+            propertyId={propertyId}
+            photoId={photos[0].photoId}
+            contentUrl={photos[0].contentUrl}
+            alt={`${propertyName} 대표 사진`}
+            className={styles.photo}
           />
-        )}
-      </div>
-    )}
-    {showBackButton && (
-      <Link className={styles.backButton} to={backTo} state={backState} aria-label={propertyBackLabel(backTo)}>
-        <Icon name="chevron-left" size={24} />
-      </Link>
-    )}
-  </section>
-);
+        </button>
+      ) : (
+        // 사진이 없으면 매물 자리의 로드뷰를 보인다. 로드뷰가 없거나 불러오는 동안은 기본 이미지가 보인다. 사진 추가 버튼은 일단 두지 않는다.
+        <div className={`${styles.button} ${styles.emptyButton}`}>
+          <PropertyPlaceholderPhoto className={styles.photo} alt="기본 매물 이미지" />
+          {location !== null && (
+            <PropertyRoadview
+              key={`${location.latitude},${location.longitude}`}
+              latitude={location.latitude}
+              longitude={location.longitude}
+            />
+          )}
+        </div>
+      )}
+      {showBackButton && (
+        <Link className={styles.backButton} to={backTo} state={backState} aria-label={propertyBackLabel(backTo)}>
+          <Icon name="chevron-left" size={24} />
+        </Link>
+      )}
+    </section>
+  );
+};
 
 const styles = {
   section: css`
@@ -74,6 +79,12 @@ const styles = {
     position: relative;
     width: calc(100% + 2rem);
     margin-left: -1rem;
+
+    /* 로드뷰가 뜨면 둘러볼 수 있게 원래 높이보다 15%만 키운다. 사진과 기본 이미지는 원래 높이 그대로다. */
+    &[data-roadview='true'] > div {
+      height: calc((11rem + var(--app-bar-height)) * 1.15);
+      max-height: none;
+    }
   `,
 
   button: css`
@@ -91,6 +102,11 @@ const styles = {
     color: inherit;
     cursor: pointer;
     text-decoration: none;
+    transition: height 250ms ease;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   `,
 
   emptyButton: css`

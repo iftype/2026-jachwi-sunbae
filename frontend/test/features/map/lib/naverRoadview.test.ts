@@ -16,6 +16,7 @@ const fakePanorama = () => {
   const panorama = {
     getPanoId: () => location?.panoId ?? '',
     getPov: vi.fn(() => ({ pan: 10, tilt: 0, fov: 100 })),
+    setSize: vi.fn(),
     setPov: vi.fn(),
     setPanoIdWithPov: vi.fn(),
     getLocation: () => location,
@@ -116,7 +117,7 @@ it('다른 촬영 지점으로 옮겨 가면 보던 방향 그대로 처음 지�
 it('로드뷰 안의 누름은 SDK에 닿지 않고, 정리하면 SDK 칸과 구독을 걷는다', () => {
   const container = document.createElement('div');
   document.body.append(container);
-  const dispose = mountNaverRoadview(container, target, vi.fn());
+  const { dispose } = mountNaverRoadview(container, target, vi.fn());
   const view = container.querySelector<HTMLElement>('[data-panorama]');
   expect(view).not.toBeNull();
   const sdkClick = vi.fn();
@@ -157,4 +158,35 @@ it('기본 SDK가 있으면 로드뷰 서브모듈만 한 번 붙이고, 실패�
   installSdk(true);
   scripts[0].dispatchEvent(new Event('load'));
   await expect(loading).resolves.toBeUndefined();
+});
+
+it('끌어 돌린 시야는 한 프레임에 한 번만 알리고, 처음 방향으로 되돌릴 수 있다', () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  const onPov = vi.fn();
+  const mounted = mountNaverRoadview(document.createElement('div'), target, vi.fn(), onPov);
+  panorama.moveTo({ panoId: 'A', coord: at(37.4997, 127) });
+  emit('pano_changed');
+  const initial = panorama.setPov.mock.calls[0][0];
+
+  emit('pov_changed');
+  emit('pov_changed');
+  emit('pov_changed');
+  expect(frames).toHaveLength(1);
+  frames[0](0);
+  expect(onPov).toHaveBeenCalledTimes(1);
+  expect(onPov).toHaveBeenCalledWith({ pan: 10, tilt: 0, fov: 100 });
+
+  mounted.resetPov();
+  expect(panorama.setPov).toHaveBeenLastCalledWith(initial);
+  vi.unstubAllGlobals();
+});
+
+it('찾기 전에 돈 시야는 알리지 않는다', () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  mountNaverRoadview(document.createElement('div'), target, vi.fn(), vi.fn());
+  emit('pov_changed');
+  expect(frames).toHaveLength(0);
+  vi.unstubAllGlobals();
 });

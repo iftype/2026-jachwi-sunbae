@@ -9,8 +9,10 @@ import { COORDINATE_ACTION_Z_INDEX, COORDINATE_MENU_Z_INDEX } from '../lib/mapMa
 import { pinchLevelDelta } from '../lib/mapPinchZoom';
 import { cardFlipsBelow } from '../lib/mapRegionCardPlacement';
 import { createMapRegionLayer, READY_TIMEOUT_MS } from '../lib/mapRegionLayer';
+import { createMapRoadviewSightLayer } from '../lib/mapRoadviewSightLayer';
 import { createMapTapGuard } from '../lib/mapTapGuard';
 import { MAP_TIMING, markMapTiming } from '../lib/mapTiming';
+import { distanceMeters } from '../lib/mapViewportQuery';
 import {
   isNaverSdkAvailable,
   type LiveMap,
@@ -57,6 +59,7 @@ type LiveMapProps = Pick<
   | 'selectedRegionId'
   | 'onSelectRegion'
   | 'onHoverRegion'
+  | 'roadviewSight'
 >;
 
 /** SDK의 수명과 동기화는 이 Hook에만 두고 화면은 지도 표현만 조립한다. */
@@ -82,6 +85,7 @@ const useNaverMap = ({
   selectedRegionId = null,
   onSelectRegion,
   onHoverRegion,
+  roadviewSight = null,
 }: LiveMapProps) => {
   const config = usePublicConfig();
   const isDesktop = useIsDesktop();
@@ -571,6 +575,34 @@ const useNaverMap = ({
       if (regionLayerRef.current === layer) regionLayerRef.current = null;
     };
   }, [engine, liveMode, mapReady]);
+
+  const sightLayerRef = useRef<ReturnType<typeof createMapRoadviewSightLayer> | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const sdk = window.naver?.maps;
+    if (!liveMode || !mapReady || map === null || sdk == null || !isNaverSdkAvailable()) return;
+    const layer = createMapRoadviewSightLayer(map, sdk);
+    sightLayerRef.current = layer;
+    return () => {
+      if (isNaverSdkAvailable()) layer.dispose();
+      if (sightLayerRef.current === layer) sightLayerRef.current = null;
+    };
+  }, [engine, liveMode, mapReady]);
+
+  // 로드뷰를 끌어 돌리면 시야가 한 프레임에 한 번쯤 바뀐다. 그때마다 부채꼴의 꼭짓점만 바꾼다.
+  useEffect(() => {
+    const map = mapRef.current;
+    const width = containerRef.current?.clientWidth ?? 0;
+    if (map === null || !isNaverSdkAvailable()) return;
+    const bounds = engine.getBounds(map);
+    const middle = (bounds.north + bounds.south) / 2;
+    const metersPerPixel =
+      width > 0
+        ? distanceMeters({ latitude: middle, longitude: bounds.west }, { latitude: middle, longitude: bounds.east }) /
+          width
+        : 0;
+    sightLayerRef.current?.sync(roadviewSight, metersPerPixel);
+  }, [engine, roadviewSight, level, mapReady, settledVersion]);
 
   useEffect(() => {
     regionLayerRef.current?.sync(regions, selectedRegionId, isDesktop ? 'full' : 'chip');

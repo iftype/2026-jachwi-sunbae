@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { useNearbyFacilities } from '@/features/map/api/useNearbyFacilities';
 import useFacilityFocus from '@/features/map/hooks/useFacilityFocus';
+import useRoadviewSight from '@/features/map/hooks/useRoadviewSight';
 import { coordinatesAreClose, type MapCoordinate, requestCurrentMapLocation } from '@/features/map/lib/mapLocation';
 import { FACILITY_CATEGORY_COLOR, isFacilityCategory } from '@/features/map/lib/mapPresentation';
 import { summarizeNearby } from '@/features/map/lib/nearbySummary';
@@ -92,6 +93,8 @@ const PropertyNearbyPreview = ({
   /** 범례에서 고른 시설. 고르면 지도에 그 시설 점만 남긴다. */
   const [focused, setFocused] = useFacilityFocus();
   const location = useLocationPick(isEditingLocation, onSaveLocation, onEndEditLocation);
+  // 위 대표 영역에 로드뷰가 보이는 동안 촬영 지점과 시야를 이 지도에 함께 그린다. 위치를 바꾸는 동안은 걷는다.
+  const roadviewSight = useRoadviewSight();
   const nearby = useNearbyFacilities(center, RADIUS, [], true, { loadAllCategories: true });
   // 지도와 고른 주소는 그대로 보이므로, 빨리 끝난 요청에는 불러오는 중이나 저장 중 표시를 띄우지 않는다.
   const isNearbyLoadingVisible = useDelayedLoading(nearby.isPending);
@@ -171,6 +174,7 @@ const PropertyNearbyPreview = ({
             level={level}
             onLevelChange={setLevel}
             onSelectLocation={isEditingLocation ? (lat, lng) => void location.pick(lat, lng) : undefined}
+            roadviewSight={isEditingLocation ? null : roadviewSight}
             hideLoading
           />
           {/* 휴대폰에서 지도를 쓸어도 페이지가 스크롤되게 덮어 둔다. 확대는 버튼으로 한다. 위치를 바꿀 때는 걷어 낸다. */}

@@ -66,6 +66,14 @@ type NaverMapsNamespace = {
     },
   ) => NaverMap;
   OverlayView: new (...args: never[]) => NaverOverlay;
+  /** HTML 아이콘 마커. 로드뷰 촬영 지점 점에 쓴다. */
+  Marker?: new (options: {
+    map: NaverMap;
+    position: NaverLatLng;
+    icon: { content: string | Element; anchor?: NaverPoint };
+    clickable?: boolean;
+    zIndex?: number;
+  }) => NaverOverlay & { setPosition: (position: NaverLatLng) => void };
   Polygon: new (options: {
     map: NaverMap;
     paths: NaverLatLng[][];
@@ -144,6 +152,7 @@ type NaverPanorama = {
   /** 지금 보고 있는 촬영 지점. 촬영일(`photodate`)은 SDK가 주는 문자열이다. */
   getLocation: () => { panoId: string; coord: NaverLatLng; photodate?: unknown } | null;
   setVisible: (visible: boolean) => void;
+  setSize?: (size: { width: number; height: number }) => void;
 };
 
 declare module '*.svg' {
