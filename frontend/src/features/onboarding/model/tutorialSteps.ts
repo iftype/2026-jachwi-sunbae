@@ -5,21 +5,28 @@ export const TUTORIAL_TARGET_ATTRIBUTE = 'data-tutorial';
 
 const target = (id: string) => `[${TUTORIAL_TARGET_ATTRIBUTE}="${id}"]`;
 
-export type TutorialSection = 'finder' | 'bookmark' | 'record' | 'edit' | 'memo';
+export type TutorialSection = 'finder' | 'bookmark' | 'record' | 'edit';
 
 export const TUTORIAL_SECTION_LABELS: Record<TutorialSection, string> = {
   finder: '동네 찾기',
   bookmark: '동네 찜',
   record: '매물 등록',
   edit: '매물 수정',
-  memo: '메모(선택)',
 };
 
 /**
  * 단계가 열릴 화면. `records`는 본 방 기록 지도, `neighborhoods`는 동네 찾기 지도,
- * `property`는 기록한 첫 매물(없으면 미리보기 매물)의 상세다.
+ * `property`는 매물 상세다. `다음`으로 옮길 때는 기록한 첫 매물(없으면 미리보기 매물)을 연다.
  */
 export type TutorialScreen = 'records' | 'neighborhoods' | 'property';
+
+/**
+ * 단계를 마치는 조건. 사용자가 빛나는 요소를 직접 써서 실제 동작이 일어나면 다음 단계로 넘어간다.
+ * `click`은 가리킨 요소를 눌렀을 때, `appear`는 그 동작의 결과로 요소가 생겼을 때(장소를 고름 등),
+ * `route`는 그 동작으로 화면 주소가 바뀌었을 때(매물 상세가 열림 등)다. 어느 단계든 카드의 `다음`으로도 넘길 수 있다.
+ */
+export type TutorialAdvance =
+  { kind: 'click' } | { kind: 'appear'; selectors: readonly string[] } | { kind: 'route'; pattern: RegExp };
 
 export type TutorialStep = {
   id: string;
@@ -27,6 +34,9 @@ export type TutorialStep = {
   screen: TutorialScreen;
   /** 가리킬 요소. 앞에서부터 화면에 보이는 첫 요소를 고른다. 없으면 카드만 가운데 아래에 띄운다. */
   targets: readonly string[];
+  advance: TutorialAdvance;
+  /** 가리킨 요소의 실제 동작이 스스로 다음 단계 화면으로 옮긴다. 이때 튜토리얼은 화면을 옮기지 않고 따라간다. */
+  selfNavigates?: boolean;
   title: string;
   body: string;
   /** 데스크탑에서 동작이 다를 때만 둔다. */
@@ -35,99 +45,92 @@ export type TutorialStep = {
   missingNote?: string;
 };
 
+/** 결과에서 동네를 고르면 동네 카드에 나오는 찜 별. */
+const AREA_BOOKMARK = ['[aria-label="찜한 동네에 추가"]', '[aria-label="찜한 동네에서 삭제"]'] as const;
+
+/** 매물 상세 주소(`/properties/12`, 미리보기 매물은 음수). */
+const PROPERTY_DETAIL_PATTERN = /^\/properties\/-?\d+$/;
+
 export const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     id: 'finder-entry',
     section: 'finder',
     screen: 'records',
     targets: [target('finder-entry'), target('nav-neighborhoods')],
+    advance: { kind: 'click' },
+    selfNavigates: true,
     title: '출퇴근 시간으로 동네를 찾아요',
-    body: '회사나 학교까지 대중교통으로 몇 분 걸리는지로 살 동네를 골라요. 여기서 시작해요.',
+    body: '회사나 학교까지 대중교통으로 몇 분 걸리는지로 살 동네를 골라요. 빛나는 버튼을 눌러 시작해요.',
   },
   {
     id: 'finder-destination',
     section: 'finder',
     screen: 'neighborhoods',
     targets: [target('finder-destination')],
+    advance: { kind: 'appear', selectors: [`${target('finder-destination')}[data-chosen]`] },
     title: '출퇴근 장소를 골라요',
-    body: '학교나 회사를 검색하거나 “지도에서 선택”을 눌러 지도에서 직접 골라요.',
+    body: '학교나 회사를 검색해 고르거나 “지도에서 선택”을 눌러 지도에서 직접 골라요.',
   },
   {
-    id: 'finder-conditions',
+    id: 'finder-submit',
     section: 'finder',
     screen: 'neighborhoods',
-    targets: [target('finder-conditions')],
+    targets: [target('finder-submit')],
+    advance: { kind: 'click' },
     title: '조건을 정하고 찾아요',
-    body: '통근 시간, 환승 횟수, 월세를 정하고 찾기 버튼을 눌러요.',
+    body: '통근 시간, 환승 횟수, 월세를 정하고 빛나는 찾기 버튼을 눌러요.',
   },
   {
     id: 'finder-results',
     section: 'finder',
     screen: 'neighborhoods',
-    targets: [target('finder-results'), '[aria-label="행정동 프리셋 지도"]'],
+    targets: ['[aria-label="찾은 동네 목록"]', '[aria-label="행정동 프리셋 지도"]'],
+    // 동네를 골라 그 동네 카드(찜 별)가 나오면 넘어간다. 지도를 끌거나 빈 곳을 누른 것으로는 넘어가지 않는다.
+    advance: { kind: 'appear', selectors: AREA_BOOKMARK },
     title: '결과에서 동네를 골라 봐요',
-    body: '조건 안에 드는 동네가 지도에 칠해져요. 동네를 누르면 가는 길과 월세 시세를 볼 수 있어요.',
+    body: '조건 안에 드는 동네가 칠해져요. 마음에 드는 동네를 눌러 가는 길과 월세 시세를 봐요.',
     missingNote: '출퇴근 장소를 골라 찾으면 여기에 결과가 나와요.',
   },
   {
     id: 'bookmark',
     section: 'bookmark',
     screen: 'neighborhoods',
-    targets: ['[aria-label="찜한 동네에 추가"]', '[aria-label="찜한 동네에서 삭제"]', '[aria-label^="찜한 동네"]'],
+    targets: AREA_BOOKMARK,
+    advance: { kind: 'click' },
     title: '마음에 드는 동네는 찜해요',
-    body: '동네를 고른 뒤 별을 누르면 찜해요. 지도의 “찜” 버튼으로 찜한 동네만 모아 봐요.',
+    body: '빛나는 별을 눌러 이 동네를 찜해요. 찜한 동네는 지도의 “찜” 버튼으로 모아 봐요.',
+    missingNote: '결과에서 동네를 고르면 동네 카드에 별이 나와요.',
   },
   {
     id: 'record-create',
     section: 'record',
     screen: 'records',
     targets: ['section[aria-label="본 방 기록 지도"]'],
+    advance: { kind: 'route', pattern: PROPERTY_DETAIL_PATTERN },
     title: '본 방은 지도에서 기록해요',
-    body: '본 방 자리를 지도에서 누르고 “본 방 기록하기”를 누르면 바로 기록돼요.',
-    desktopBody: '본 방 자리를 지도에서 누르면 바로 기록되고 옆 칸에 상세가 열려요.',
+    body: '본 방 자리를 지도에서 누르고 “본 방 기록하기”를 눌러요. 생긴 매물 카드를 누르면 상세가 열려요.',
+    desktopBody: '본 방 자리를 지도에서 누르고 “본 방 기록하기”를 누르면 기록되고 옆 칸에 상세가 열려요.',
   },
   {
     id: 'property-edit',
     section: 'edit',
     screen: 'property',
-    targets: ['[aria-label^="매물 이름 "]'],
+    // 방금 만든 매물은 이름 칸이 이미 입력 중이라, 그때는 보증금과 월세 항목을 가리킨다.
+    targets: ['[aria-label^="매물 이름 "]', '[aria-label^="보증금 / 월세 "]'],
+    advance: { kind: 'click' },
     title: '고칠 항목을 바로 눌러요',
-    body: '상세에서 이름, 보증금과 월세, 주소처럼 고칠 항목을 누르면 그 자리에서 바로 고쳐져요.',
-  },
-  {
-    id: 'property-memo',
-    section: 'memo',
-    screen: 'property',
-    targets: [target('property-memo')],
-    title: '메모는 원하면 남겨요',
-    body: '이 방에서 본 것, 다시 물어볼 것을 자유롭게 적어 두세요. 건너뛰어도 괜찮아요.',
+    body: '빛나는 항목을 누르면 그 자리에서 바로 고쳐져요. 보증금과 월세, 주소도 같은 방법으로 고쳐요.',
   },
 ];
-
-/** 다음 영역의 첫 단계 번호. 마지막 영역이면 `null`이다. */
-export const nextSectionIndex = (steps: readonly TutorialStep[], index: number): number | null => {
-  const section = steps[index]?.section;
-  const next = steps.findIndex((step, position) => position > index && step.section !== section);
-  return next === -1 ? null : next;
-};
-
-/** 같은 영역 안에서 몇 번째 단계인지와 영역의 단계 수. */
-export const sectionProgress = (steps: readonly TutorialStep[], index: number) => {
-  const section = steps[index]?.section;
-  return {
-    position: steps.filter((step, position) => position <= index && step.section === section).length,
-    total: steps.filter((step) => step.section === section).length,
-  };
-};
 
 /** 단계가 열릴 화면의 주소. 매물 상세는 부르는 쪽이 정한 매물 주소를 쓴다. */
 export const tutorialScreenPath = (screen: TutorialScreen, propertyPath: string) =>
   screen === 'records' ? RECORDS_PATH : screen === 'neighborhoods' ? NEIGHBORHOODS_PATH : propertyPath;
 
-/** 지금 주소가 이미 그 단계의 화면이면 옮기지 않는다(동네 결과 주소, 매물 상세 옆 칸 등). */
-export const isOnTutorialScreen = (screen: TutorialScreen, pathname: string, propertyPath: string) =>
+/** 지금 주소가 이미 그 단계의 화면이면 옮기지 않는다(동네 결과 주소, 방금 만든 매물 상세 등). */
+export const isOnTutorialScreen = (screen: TutorialScreen, pathname: string) =>
   screen === 'records'
     ? pathname === RECORDS_PATH
     : screen === 'neighborhoods'
       ? pathname === NEIGHBORHOODS_PATH || pathname.startsWith(`${NEIGHBORHOODS_PATH}/areas/`)
-      : pathname === propertyPath;
+      : PROPERTY_DETAIL_PATTERN.test(pathname);

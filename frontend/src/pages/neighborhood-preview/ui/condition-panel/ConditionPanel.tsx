@@ -64,7 +64,7 @@ const ConditionPanel = ({
   headerAction,
 }: ConditionPanelProps) => {
   return (
-    <aside className={styles.panel} aria-label="탐색 조건" data-tutorial="finder-conditions">
+    <aside className={styles.panel} aria-label="탐색 조건">
       <header className={styles.header}>
         <h2>어디로 출퇴근하세요?</h2>
         {headerAction}
@@ -109,6 +109,7 @@ const ConditionPanel = ({
           <Button
             className={styles.submit}
             fullWidth
+            data-tutorial="finder-submit"
             disabled={disabled || !canSubmit || !preview.hasChosenMapPoint || !preview.isValidCommuteTime}
             onClick={onSubmit}
           >
