@@ -143,14 +143,6 @@ const reportProblems = async (
     .toEqual([]);
 };
 
-/** 첫 방문 안내 말풍선의 `확인`을 누른다. 안내가 없으면 그냥 지나간다. */
-export const dismissGuide = async (page: Page) => {
-  await page
-    .getByRole('button', { name: '확인', exact: true })
-    .click({ timeout: 8_000 })
-    .catch(() => undefined);
-};
-
 /**
  * 손가락으로 끄는 것을 흉내 낸다. Playwright의 터치 입력은 탭만 있어 포인터(마우스) 끌기로 움직인다.
  * 앱의 시트와 지도는 Pointer Events로 끌기를 받으므로 같은 코드 경로를 지난다(실제 터치 이벤트 순서와는 다를 수 있다).

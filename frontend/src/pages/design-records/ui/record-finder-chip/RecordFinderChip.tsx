@@ -13,7 +13,7 @@ const RecordFinderChip = () => {
   const open = useFinderPrompt();
   if (open === null) return null;
   return (
-    <button type="button" className={styles.chip} onClick={open}>
+    <button type="button" className={styles.chip} data-tutorial="finder-entry" onClick={open}>
       <img src={NEIGHBORHOOD_ICON} alt="" width={20} height={20} />
       출퇴근 시간으로 동네 찾기
       <Icon name="chevron-right" size={14} />

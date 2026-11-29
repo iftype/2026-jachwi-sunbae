@@ -19,14 +19,8 @@ const shot = async (page: Page, name: string): Promise<void> => {
   await page.screenshot({ path: `runs/finder-map-smoke/${STAGE}/${name}.png` });
 };
 
-const dismissGuide = async (page: Page): Promise<void> => {
-  const confirm = page.getByRole("button", { name: "확인", exact: true });
-  await confirm.click({ timeout: 5_000 }).catch(() => undefined);
-};
-
 test("동네 찾기: 지도에서 목적지를 고르면 통근 동네 결과가 나온다", async ({ page }) => {
   await page.goto("/explore");
-  await dismissGuide(page);
   await expect(page.getByText("이 조건으로 추천받아요")).toBeVisible();
   await expect(page.getByText("© NAVER Corp.").first()).toBeAttached();
   await shot(page, "01-explore-conditions");
@@ -50,7 +44,6 @@ test("동네 찾기: 지도에서 목적지를 고르면 통근 동네 결과가
 
 test("지도: 홈 지도에 매물 마커가 보이고 리스트와 지도 보기를 오간다", async ({ page }) => {
   await page.goto("/");
-  await dismissGuide(page);
   await expect(page.getByText("© NAVER Corp.").first()).toBeAttached();
   await expect(page.getByText(SAMPLE_PROPERTY)).toBeVisible({ timeout: 20_000 });
   await shot(page, "04-home-map-marker");
@@ -65,7 +58,6 @@ test("지도: 홈 지도에 매물 마커가 보이고 리스트와 지도 보�
 
 test("매물 상세: 마커를 누르면 매물 카드가 열린다", async ({ page }) => {
   await page.goto("/");
-  await dismissGuide(page);
   await page.getByText(SAMPLE_PROPERTY).click({ timeout: 20_000 });
 
   await expect(page.getByText("선택한 매물")).toBeVisible();

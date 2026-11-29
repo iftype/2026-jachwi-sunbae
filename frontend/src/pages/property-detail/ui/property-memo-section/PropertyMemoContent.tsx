@@ -27,7 +27,7 @@ const PropertyMemoContent = ({ memo, onEdit }: PropertyMemoContentProps) => (
           매물 메모를 불러오지 못했어요. 다시 시도
         </button>
       ) : (
-        <button type="button" className={styles.field} onClick={onEdit}>
+        <button type="button" className={styles.field} data-tutorial="property-memo" onClick={onEdit}>
           {memo.data.freeMemo || '탭해서 메모를 입력해 주세요.'}
         </button>
       )

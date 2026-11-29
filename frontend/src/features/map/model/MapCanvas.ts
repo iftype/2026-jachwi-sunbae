@@ -32,21 +32,6 @@ export type MapCoordinateMenu = {
   actions: MapTapAction[];
 };
 
-/** 지도 좌표에 붙는 첫 안내 말풍선. 지도를 움직이면 그 자리에 붙어 같이 움직인다. */
-export type MapTip = {
-  latitude: number;
-  longitude: number;
-  message: string;
-  /** 말풍선을 점 위(기본)나 아래에 둔다. 점이 마커 위치면 마커를 가리지 않게 아래에 둔다. */
-  placement?: 'above' | 'below';
-  /** `확인`을 눌렀을 때. */
-  onConfirm: () => void;
-  /** 지도의 다른 곳을 누르거나 지도를 끌기 시작했을 때. 눌림은 그대로 지도에도 전해진다. */
-  onInteract: () => void;
-  /** 좌표가 화면 밖으로 나갔을 때. */
-  onOutOfView: () => void;
-};
-
 /** 행정동 정보 카드. 맨 위에 동 이름과 별(북마크), 아래에 `라벨 값` 줄을 둔다. */
 export type MapRegionCard = {
   title: string;
@@ -105,8 +90,6 @@ export type MapCanvasProps = {
   onReady?: () => void;
   coordinateAction?: MapCoordinateAction;
   bookmarkControl?: { count: number; isOn: boolean; isDisabled?: boolean; onToggle: () => void };
-  /** 처음 한 번 보이는 안내 말풍선. 지도 좌표에 붙어 있다. */
-  tip?: MapTip;
   /** 찍은 좌표에 고정된 동작 말풍선. 꼬리 끝이 좌표를 가리킨다. */
   coordinateMenu?: MapCoordinateMenu;
   center: { latitude: number; longitude: number };

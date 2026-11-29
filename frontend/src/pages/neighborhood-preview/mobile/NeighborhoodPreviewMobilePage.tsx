@@ -280,6 +280,7 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
               <section
                 className={`${shared.searchCard} ${styles.conditionCard}`}
                 aria-label={preview.hasChosenMapPoint ? '고른 출퇴근 장소' : '출퇴근 조건'}
+                data-tutorial="finder-conditions"
               >
                 {/* 조건 카드 위 오른쪽에 붙여, 조건 칸이 펼쳐져 카드가 높아져도 함께 올라간다. */}
                 <LocationControls preview={preview} isResult={false} className={styles.locateAboveCard} />

@@ -40,7 +40,7 @@ const successEnvelope = (data: unknown) => ({
 const errorEnvelope = (code: string, message: string) => ({ code, message, errors: [] });
 
 const RoutePath = () => {
-  const { pathname, search } = useLocation();
+  const { pathname, search, state } = useLocation();
   return (
     <>
       <span hidden data-testid="route-path">
@@ -48,6 +48,9 @@ const RoutePath = () => {
       </span>
       <span hidden data-testid="route-search">
         {search}
+      </span>
+      <span hidden data-testid="route-state">
+        {JSON.stringify(state)}
       </span>
     </>
   );
@@ -275,32 +278,14 @@ describe('익명 자동 인증 흐름', () => {
     const [googlePlay] = screen.getAllByRole('link', { name: /Google Play/ });
     expect(googlePlay).toHaveAttribute('href', 'https://play.google.com/store/apps/details?id=com.jachwisunbae');
   });
-  it('사용 방법은 로그인 없이 보고 단계마다 실제 기능으로 이어진다', async () => {
-    let loginCalls = 0;
-    server.use(
-      http.post(`${config.apiBaseUrl}/api/auth/login`, () => {
-        loginCalls += 1;
-        return HttpResponse.json(errorEnvelope('UNEXPECTED', 'unexpected'), { status: 500 });
-      }),
-    );
-    renderRoutes('/guide');
-    expect(await screen.findByRole('heading', { level: 1, name: '사용 방법' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '로그인 없이 바로 시작해요' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: '이렇게 사용해요' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '동네 찾아보기' })).toHaveAttribute('href', '/neighborhoods');
-    expect(screen.getByRole('link', { name: '기록 지도에서 등록하기' })).toHaveAttribute('href', '/?view=map');
-    expect(screen.getByRole('link', { name: '기록 지도 열기' })).toHaveAttribute('href', '/');
-    expect(screen.getByRole('link', { name: '체크리스트 보기' })).toHaveAttribute('href', '/checklists');
-    expect(screen.getByRole('link', { name: '홈에서 시작하기' })).toHaveAttribute('href', '/');
-    expect(screen.queryByRole('link', { name: '앱으로 써보기' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /로그인하기/ })).not.toBeInTheDocument();
-    expect(loginCalls).toBe(0);
-  });
-  it('예전 서비스 소개 주소는 사용 방법으로 이동한다', async () => {
-    renderRoutes('/about');
-    expect(await screen.findByRole('heading', { level: 1, name: '사용 방법' })).toBeInTheDocument();
-    expect(screen.getByTestId('route-path')).toHaveTextContent('/guide');
-  });
+  it.each(['/guide', '/about'])(
+    '사용 가이드(%s)는 화면을 따로 열지 않고 기록 지도에서 튜토리얼을 시작한다',
+    async (path) => {
+      renderRoutes(path);
+      await waitFor(() => expect(screen.getByTestId('route-path')).toHaveTextContent(/^\/$/));
+      expect(JSON.parse(screen.getByTestId('route-state').textContent ?? 'null')).toEqual({ startTutorial: true });
+    },
+  );
   it('예전 매물 등록 주소는 등록 화면 대신 본 방 기록 지도로 보낸다', async () => {
     renderRoutes('/properties/new');
     await waitFor(() => expect(screen.getByTestId('route-path')).toHaveTextContent(/^\/$/));

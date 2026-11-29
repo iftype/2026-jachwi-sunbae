@@ -64,7 +64,7 @@ const ConditionPanel = ({
   headerAction,
 }: ConditionPanelProps) => {
   return (
-    <aside className={styles.panel} aria-label="탐색 조건">
+    <aside className={styles.panel} aria-label="탐색 조건" data-tutorial="finder-conditions">
       <header className={styles.header}>
         <h2>어디로 출퇴근하세요?</h2>
         {headerAction}

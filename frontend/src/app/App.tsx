@@ -1,3 +1,4 @@
+import TutorialHost from '@/features/onboarding/ui/tutorial-host/TutorialHost';
 import { getPublicConfig } from '@/shared/config/publicConfig';
 import type { PublicConfig } from '@/shared/config/publicConfigTypes';
 import StatusPanel from '@/shared/ui/status-panel/StatusPanel';
@@ -35,6 +36,7 @@ const App = ({ config }: AppProps) => {
     <AppProviders config={resolvedConfig}>
       <PostHogTracker />
       <AppRoutes />
+      <TutorialHost />
     </AppProviders>
   );
 };

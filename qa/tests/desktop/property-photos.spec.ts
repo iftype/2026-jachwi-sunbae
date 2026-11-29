@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 매물 사진(데스크탑): 데스크탑 매물 상세는 본 방 기록 옆 칸이라, 사진 칸의 사진 관리가 주소(/properties/:id/photos)를 바꾸지 않고
 // 같은 칸 안에서 열린다. 거기서 대표 사진을 바꾼다.
@@ -9,7 +9,6 @@ import { dismissGuide, expect, test } from '../../src/iphone';
 
 test('매물 사진: 대표 사진을 바꾼다', async ({ page, shot }) => {
   await page.goto('/properties/10');
-  await dismissGuide(page);
   await page.getByRole('link', { name: /사진/ }).first().click();
 
   await expect(page).toHaveURL(/\/properties\/10$/);
