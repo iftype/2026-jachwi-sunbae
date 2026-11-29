@@ -13,9 +13,9 @@ const chip = (id: string, longitude: number, commute: string, extra: Partial<Map
   ...extra,
 });
 
-/** 7단계(네이버 zoom 13)의 1px은 경도 약 0.0001717도다. 이름 두 글자와 `1분`이면 이름표 폭은 약 53.6px이다. */
+/** 7단계(네이버 zoom 13)의 1px은 경도 약 0.0001717도다. 이름 두 글자와 `1분`이면 이름표 폭은 약 72.8px이다. */
 const PX = 360 / (256 * 2 ** 13);
-const WIDTH = 53.6;
+const WIDTH = 72.8;
 
 describe('pickVisibleChips', () => {
   // 가, 나, 다 순으로 통근이 짧다. 7단계에서는 가가 나를 가려 다가 보이고, 6단계(거리 두 배)에서는 나가 가에서 벗어난다.

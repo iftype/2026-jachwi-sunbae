@@ -5,12 +5,12 @@ import { regionLabelPosition } from './mapRegionSummary';
 /** 앱 확대 단계 1이 네이버 zoom 19다(`naverMapEngine`의 변환과 같다). */
 const NAVER_ZOOM_BASE = 20;
 /** 이름표 글자 한 칸과 안쪽 여백, 높이를 px로 어림한다. 이름표끼리 이만큼 떨어져 있어야 함께 보인다. */
-const CHAR_WIDTH = 11;
-const CHIP_PADDING = 18;
-const CHIP_HEIGHT = 20;
+const CHAR_WIDTH = 15;
+const CHIP_PADDING = 26;
+const CHIP_HEIGHT = 28;
 const CHIP_GAP = 4;
-/** 추천 동 이름 앞 `추천` 배지(9px 글자 두 칸과 안쪽 여백, 간격)의 너비. */
-const RECOMMENDED_BADGE_WIDTH = 27;
+/** 추천 동 이름 앞 `추천` 배지(11px 글자 두 칸과 안쪽 여백, 간격)의 너비. */
+const RECOMMENDED_BADGE_WIDTH = 34;
 
 /** 지도 축척(256px 타일)에서 위경도를 세계 픽셀 좌표로 바꾼다. 같은 단계 안의 상대 거리만 쓰므로 화면을 움직여도 결과가 같다. */
 const worldPixel = (point: { latitude: number; longitude: number }, zoom: number) => {

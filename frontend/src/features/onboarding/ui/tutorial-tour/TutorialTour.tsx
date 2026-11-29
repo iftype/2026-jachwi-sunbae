@@ -13,6 +13,7 @@ import useTimeout from '@/shared/lib/hooks/useTimeout';
 import { NEIGHBORHOODS_PATH, propertyDetailPath } from '@/shared/lib/navigation/appPaths';
 import { Button } from '@/shared/ui/button/Button';
 
+import { clearResultOverview, requestResultOverview } from '../../lib/tutorialResultOverview';
 import {
   AREA_BOOKMARK,
   AREA_BOOKMARK_ADD,
@@ -114,6 +115,9 @@ const TutorialTour = ({ onClose }: Props) => {
       return;
     }
     setIndex(next);
+    // 결과 단계로 넘어가면 결과가 나온 뒤 칠해진 동네가 한눈에 보이게 지도를 넓힌다(튜토리얼에서만).
+    if (nextStep.id === 'finder-results') requestResultOverview();
+    else clearResultOverview();
     // 예시 매물이 없으면 지금 화면에 두고 카드만 바꾼다.
     if (nextStep.screen === 'property' && propertyPath === '') return;
     if (!isOnTutorialScreen(nextStep.screen, pathname)) navigate(tutorialScreenPath(nextStep.screen, propertyPath));

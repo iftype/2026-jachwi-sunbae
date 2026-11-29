@@ -158,6 +158,7 @@ const preview: NeighborhoodPreviewContext = {
   focusPoint: noop,
   moveMapTo: noop,
   focusFirstTip: noop,
+  showResultOverview: noop,
   fitPoints: noop,
   rememberMapBounds: noop,
   rememberSelectionCenter: noop,
