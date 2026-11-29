@@ -13,15 +13,17 @@ type Props = {
   onOpen?: (recordId: string) => void;
   /** 이 자리에서 고른 매물(데스크탑은 옆 칸에 연 상세). 그 카드에 로드뷰를 덮는다. */
   selectedId?: string;
+  /** 끄면 어느 카드에도 로드뷰를 덮지 않는다. 옆 칸 상세가 이미 로드뷰를 보이면 끈다(로드뷰는 화면에 하나만 둔다). */
+  showsRoadview?: boolean;
   /** 카드 더보기 메뉴에서 삭제를 마치면 알릴 문구를 넘긴다. */
   onNotice: (message: string) => void;
   className?: string;
 };
 
 /** 지도에서 고른 자리의 매물 목록. 겹쳐 묶인 매물을 함께 보거나 매물 하나를 볼 때 리스트와 같은 공용 PropertyCard로 보여 준다. */
-const RecordGroupList = ({ records, onOpen, selectedId, onNotice, className }: Props) => {
+const RecordGroupList = ({ records, onOpen, selectedId, showsRoadview = true, onNotice, className }: Props) => {
   // 겹친 매물 여러 장이어도 로드뷰는 한 장에만 덮고, 나머지는 집 그림 그대로 둔다.
-  const roadviewId = roadviewRecordId(records, selectedId);
+  const roadviewId = showsRoadview ? roadviewRecordId(records, selectedId) : undefined;
   return (
     <ul className={`${styles.items} ${className ?? ''}`.trim()}>
       {records.map((record) => (

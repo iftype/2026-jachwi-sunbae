@@ -54,6 +54,18 @@ describe('RecordGroupList', () => {
     rerender(<RecordGroupList records={records} selectedId="2" onNotice={() => undefined} />);
     expect(roadviewCards()).toEqual(['매물 2']);
   });
+
+  it('옆 칸 상세가 로드뷰를 보이는 동안에는 어느 카드에도 덮지 않는다', () => {
+    render(
+      <RecordGroupList
+        records={[record('1'), record('2')]}
+        selectedId="2"
+        showsRoadview={false}
+        onNotice={() => undefined}
+      />,
+    );
+    expect(roadviewCards()).toEqual([]);
+  });
 });
 
 describe('RecordList', () => {
@@ -64,8 +76,21 @@ describe('RecordList', () => {
 
   it('데스크탑에서 고른 매물 카드 하나에만 로드뷰를 덮는다', () => {
     render(
-      <RecordList records={[record('1'), record('2')]} district="전체" selectedId="2" onNotice={() => undefined} />,
+      <RecordList
+        records={[record('1'), record('2')]}
+        district="전체"
+        selectedId="2"
+        showsSelectedRoadview
+        onNotice={() => undefined}
+      />,
     );
     expect(roadviewCards()).toEqual(['매물 2']);
+  });
+
+  it('고른 카드라도 로드뷰를 켜지 않으면 집 그림 그대로 둔다', () => {
+    render(
+      <RecordList records={[record('1'), record('2')]} district="전체" selectedId="2" onNotice={() => undefined} />,
+    );
+    expect(roadviewCards()).toEqual([]);
   });
 });

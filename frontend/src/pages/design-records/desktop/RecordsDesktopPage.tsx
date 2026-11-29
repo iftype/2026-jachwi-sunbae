@@ -6,7 +6,7 @@ import MapHeaderWeather from '@/features/weather/ui/map-header-weather/MapHeader
 import AreaSkeleton from '@/shared/ui/area-skeleton/AreaSkeleton';
 import { DesktopHeaderSlotProvider } from '@/shared/ui/desktop-header/DesktopHeaderSlot';
 import DetailHeader from '@/shared/ui/detail-header/DetailHeader';
-import { setDetailCollapsed } from '@/shared/ui/list-detail-layout/detailCollapse';
+import { setDetailCollapsed, useDetailCollapsed } from '@/shared/ui/list-detail-layout/detailCollapse';
 import ListDetailLayout from '@/shared/ui/list-detail-layout/ListDetailLayout';
 import MapListHeader from '@/shared/ui/map-list-header/MapListHeader';
 import { useMapPanel } from '@/shared/ui/map-list-header/MapPanelContext';
@@ -42,6 +42,9 @@ const RecordsDesktopPage = ({ records, layers }: Props) => {
   const params = useParams();
   const isReplacingChecklist = params.stage !== undefined;
   const { selected, setSelectedId, setNotice } = records;
+  // 사진 없는 매물의 상세는 로드뷰를 크게 보인다. 상세 칸이 펼쳐 있으면 목록 카드에는 로드뷰를 덮지 않아 화면에 하나만 둔다.
+  const isDetailCollapsed = useDetailCollapsed();
+  const showsCardRoadview = selected === undefined || isDetailCollapsed;
 
   // 목록 카드를 누르면 접어 둔 상세 패널을 펼친다. 지도 중심은 펼친 패널 폭 기준으로 맞도록 펼침을 먼저 한다. 이전, 다음 버튼은 접힘을 그대로 둔다.
   const openFromList = (recordId: string) => {
@@ -70,6 +73,7 @@ const RecordsDesktopPage = ({ records, layers }: Props) => {
         records={layers.groupRecords}
         onOpen={openFromList}
         selectedId={selected?.id}
+        showsRoadview={showsCardRoadview}
         onNotice={setNotice}
       />
     </div>
@@ -86,6 +90,7 @@ const RecordsDesktopPage = ({ records, layers }: Props) => {
         district={records.district}
         onOpen={openFromList}
         selectedId={records.selected?.id}
+        showsSelectedRoadview={showsCardRoadview}
         onNotice={setNotice}
       />
     </div>
@@ -96,6 +101,7 @@ const RecordsDesktopPage = ({ records, layers }: Props) => {
       district={records.district}
       onOpen={openFromList}
       selectedId={records.selected?.id}
+      showsSelectedRoadview={showsCardRoadview}
       onNotice={setNotice}
       showCompare
     />
