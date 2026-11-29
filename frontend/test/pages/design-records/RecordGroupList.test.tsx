@@ -42,6 +42,16 @@ describe('RecordGroupList', () => {
     expect(roadviewCards()).toEqual(['매물 1']);
   });
 
+  it('사진이 있는 매물을 하나 고른 시트도 그 카드에 로드뷰를 덮는다', () => {
+    render(<RecordGroupList records={[record('1', true)]} onNotice={() => undefined} />);
+    expect(roadviewCards()).toEqual(['매물 1']);
+  });
+
+  it('묶음에서 고른 매물은 사진이 있어도 그 카드에 로드뷰를 덮는다', () => {
+    render(<RecordGroupList records={[record('1', true), record('2')]} selectedId="1" onNotice={() => undefined} />);
+    expect(roadviewCards()).toEqual(['매물 1']);
+  });
+
   it('겹친 매물 묶음은 사진 없는 첫 카드 한 장에만 로드뷰를 덮고 나머지는 집 그림으로 둔다', () => {
     render(<RecordGroupList records={[record('1', true), record('2'), record('3')]} onNotice={() => undefined} />);
     expect(roadviewCards()).toEqual(['매물 2']);

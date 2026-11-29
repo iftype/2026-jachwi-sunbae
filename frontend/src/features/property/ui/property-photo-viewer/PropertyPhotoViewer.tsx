@@ -1,6 +1,7 @@
 import { css, cx } from '@emotion/css';
 import { useCallback, useState } from 'react';
 
+import { focusElement } from '@/shared/lib/focus/focusElement';
 import useDelayedLoading from '@/shared/lib/hooks/useDelayedLoading';
 import useEscapeKey from '@/shared/lib/hooks/useEscapeKey';
 import Icon from '@/shared/ui/icon/Icon';
@@ -28,7 +29,7 @@ const PropertyPhotoViewer = ({ propertyId, propertyName, initialIndex, onClose }
     if (closeButton === null) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    closeButton.focus();
+    focusElement(closeButton);
 
     return () => {
       document.body.style.overflow = previousOverflow;

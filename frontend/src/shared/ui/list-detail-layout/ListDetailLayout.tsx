@@ -1,6 +1,7 @@
 import { css } from '@emotion/css';
 import { type ReactNode, useCallback, useId, useRef } from 'react';
 
+import { focusElement } from '@/shared/lib/focus/focusElement';
 import Icon from '@/shared/ui/icon/Icon';
 
 import { setDetailCollapsed, useDetailCollapsed } from './detailCollapse';
@@ -47,7 +48,7 @@ const ListDetailLayout = ({
   const focusAfterToggle = useCallback((button: HTMLButtonElement | null) => {
     if (button === null || !hasToggledRef.current) return;
     hasToggledRef.current = false;
-    button.focus();
+    focusElement(button);
   }, []);
   const toggle = (next: boolean) => {
     hasToggledRef.current = true;

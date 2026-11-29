@@ -26,15 +26,18 @@ const PropertyPhotoThumbnail = ({ property, onActivate, showRoadview = false }: 
   const { photo, contentUrl } = propertyThumbnail(property);
   const { latitude, longitude } = property.location;
 
+  // 고른 매물 카드는 사진이 있어도 매물 자리의 로드뷰 한 장면을 먼저 덮는다. 로드뷰를 찾는 동안, 없는 자리, 실패하면 아래 사진이나 집 그림이 그대로 보인다.
+  const roadview =
+    showRoadview && latitude !== null && longitude !== null ? (
+      <PropertyRoadviewThumb key={`${latitude},${longitude}`} latitude={latitude} longitude={longitude} />
+    ) : null;
+
   return (
     <button type="button" className={styles.photo} aria-label={`${property.name} 상세 보기`} onClick={onActivate}>
       {contentUrl === undefined || failed ? (
         <div className={styles.emptyPhoto} role="img" aria-label="등록된 사진 없음">
-          {/* 사진이 없는 매물은 기본 이미지(집 그림)로 채운다. 선택한 매물 카드는 그 위에 로드뷰 한 장면을 덮는다. */}
+          {/* 사진이 없는 매물은 기본 이미지(집 그림)로 채운다. */}
           <PropertyPlaceholderPhoto />
-          {showRoadview && latitude !== null && longitude !== null && (
-            <PropertyRoadviewThumb key={`${latitude},${longitude}`} latitude={latitude} longitude={longitude} />
-          )}
         </div>
       ) : photo !== null ? (
         <AuthenticatedPhoto
@@ -47,6 +50,7 @@ const PropertyPhotoThumbnail = ({ property, onActivate, showRoadview = false }: 
       ) : (
         <img src={contentUrl} alt={`${property.name} 대표 사진`} draggable={false} onError={() => setFailed(true)} />
       )}
+      {roadview}
     </button>
   );
 };
@@ -66,7 +70,7 @@ type PropertyCardProps = {
   meta?: ReactNode;
   /** 이름 위에 붙이는 작은 한 줄. 본 방 기록은 목적지까지 거리를 둔다. */
   eyebrow?: ReactNode;
-  /** 사진이 없을 때 집 그림 위에 매물 자리의 로드뷰 한 장면을 덮는다. 고른 매물 카드 하나에만 켠다(고른 카드가 없는 목록에는 켜지 않는다). */
+  /** 사진 자리(사진이 있으면 사진, 없으면 집 그림) 위에 매물 자리의 로드뷰 한 장면을 덮는다. 고른 매물 카드 하나에만 켠다(고르지 않은 목록 카드에는 켜지 않는다). */
   showRoadview?: boolean;
 };
 
@@ -170,6 +174,8 @@ const styles = {
 
   photo: css`
     label: PropertyCard-photo;
+    position: relative;
+    overflow: hidden;
     border: 0;
     padding: 0;
     display: grid;
