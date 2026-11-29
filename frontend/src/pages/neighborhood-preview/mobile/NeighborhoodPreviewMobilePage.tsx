@@ -280,7 +280,6 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
               <section
                 className={`${shared.searchCard} ${styles.conditionCard}`}
                 aria-label={preview.hasChosenMapPoint ? '고른 출퇴근 장소' : '출퇴근 조건'}
-                data-tutorial="finder-conditions"
               >
                 {/* 조건 카드 위 오른쪽에 붙여, 조건 칸이 펼쳐져 카드가 높아져도 함께 올라간다. */}
                 <LocationControls preview={preview} isResult={false} className={styles.locateAboveCard} />
@@ -307,13 +306,18 @@ const NeighborhoodPreviewMobilePage = ({ preview }: Props) => {
                   <NeighborhoodFilterPicker key={pickerField} preview={preview} field={pickerField} />
                 )}
                 {preview.hasChosenMapPoint ? (
-                  <Button fullWidth disabled={!preview.isValidCommuteTime} onClick={submitSearch}>
+                  <Button
+                    fullWidth
+                    disabled={!preview.isValidCommuteTime}
+                    data-tutorial="finder-submit"
+                    onClick={submitSearch}
+                  >
                     <span className={shared.searchCardLabel}>
                       <span>{preview.mapCandidate.name}</span>에서 찾기
                     </span>
                   </Button>
                 ) : (
-                  <Button fullWidth disabled>
+                  <Button fullWidth disabled data-tutorial="finder-submit">
                     지도에서 출퇴근 장소를 골라 주세요
                   </Button>
                 )}

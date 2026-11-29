@@ -8,6 +8,7 @@ const POLL_MS = 200;
 /** 선택자 목록에서 화면에 보이는(크기가 있는) 첫 요소를 찾는다. */
 export const findVisibleElement = (selectors: readonly string[]): HTMLElement | null => {
   for (const selector of selectors) {
+    if (selector === '') continue;
     for (const element of document.querySelectorAll<HTMLElement>(selector)) {
       const rect = element.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) return element;
