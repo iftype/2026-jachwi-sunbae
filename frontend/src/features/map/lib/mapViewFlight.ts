@@ -60,3 +60,21 @@ export function planViewFlight<Point>({
 /** 단계들을 모두 마치는 데 걸리는 시간(ms). */
 export const viewFlightDuration = (steps: readonly ViewFlightStep<unknown>[]): number =>
   steps.reduce((total, step) => total + step.duration, 0);
+
+/**
+ * 매물 넘기기(이전, 다음 매물)처럼 한 번에 옮길 때의 방식. 확대 단계는 그대로 두고 가운데만 바꾼다.
+ * 두 곳이 화면 긴 변 안이면 짧게 미끄러지듯(`pan`) 옮기고, 더 멀거나 확대 단계가 바뀌거나 거리를 모르면 애니메이션 없이 바로(`jump`) 옮긴다.
+ * `planViewFlight`처럼 줄였다가 옮기고 다시 확대하는 세 단계 비행은 하지 않는다.
+ */
+export const planDirectMove = ({
+  distancePx,
+  viewport,
+  sameZoom,
+}: {
+  distancePx: number;
+  viewport: { width: number; height: number };
+  sameZoom: boolean;
+}): 'pan' | 'jump' => {
+  if (!sameZoom || !Number.isFinite(distancePx)) return 'jump';
+  return distancePx <= Math.max(1, Math.max(viewport.width, viewport.height)) ? 'pan' : 'jump';
+};

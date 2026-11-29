@@ -54,7 +54,7 @@ const RecordsMobileMap = ({ records, layers }: Props) => {
       <RecordsSelectedSheet
         records={sheetRecords}
         onClose={layers.closeAll}
-        stepper={neighbors && <RecordStepper neighbors={neighbors} onStep={records.showRecordOnMap} />}
+        stepper={neighbors && <RecordStepper neighbors={neighbors} onStep={records.stepRecordOnMap} />}
         onNotice={records.setNotice}
         collapsed={isSheetCollapsed}
         onCollapsedChange={setSheetCollapsed}

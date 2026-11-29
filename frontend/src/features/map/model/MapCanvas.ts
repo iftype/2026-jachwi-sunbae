@@ -97,6 +97,15 @@ export type MapCoordinateAction = {
   onHoverChange?: (hovered: boolean) => void;
 };
 
+/**
+ * `animateView` 지도가 가운데를 옮기는 방식. `fly`(기본)는 먼 곳을 줄였다가 옮기고 다시 확대한다(`planViewFlight`).
+ * `direct`는 확대 단계를 두고 한 번에 옮긴다(`planDirectMove`). 매물 넘기기처럼 가까운 곳을 차례로 오갈 때 쓴다.
+ */
+export type MapCenterMove = 'fly' | 'direct';
+
+/** 지도 가운데. `move`는 이 가운데로 바뀔 때 옮기는 방식이다. */
+export type MapViewCenter = { latitude: number; longitude: number; move?: MapCenterMove };
+
 export type MapCanvasProps = {
   animateView?: boolean;
   onRetry?: () => void;
@@ -108,7 +117,7 @@ export type MapCanvasProps = {
   tip?: MapTip;
   /** 찍은 좌표에 고정된 동작 말풍선. 꼬리 끝이 좌표를 가리킨다. */
   coordinateMenu?: MapCoordinateMenu;
-  center: { latitude: number; longitude: number };
+  center: MapViewCenter;
   markers?: MapMarker[];
   circles?: MapRadiusCircle[];
   level?: number;

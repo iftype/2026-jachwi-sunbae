@@ -21,7 +21,10 @@ import { server } from '../../server';
 vi.mock('@/features/map/ui/map-canvas/MapCanvas', () => ({
   default: ({ center, markers, selectedMarkerId, onSelectMarker, onSelectLocation }: MapCanvasProps) => (
     <div aria-label="예시 지도">
-      <output aria-label="지도 중심">{`${center.latitude},${center.longitude}`}</output>
+      <output
+        aria-label="지도 중심"
+        data-move={center.move ?? 'fly'}
+      >{`${center.latitude},${center.longitude}`}</output>
       {markers?.map((marker) => (
         <button
           key={marker.id}
@@ -115,6 +118,8 @@ it('휴대폰에서 매물 뱃지를 고르면 바텀시트로 보고, 이전 �
 
   const sheet = within(screen.getByRole('region', { name: '선택한 매물' }));
   expect(sheet.getByRole('link', { name: '첫째 방' })).toBeInTheDocument();
+  // 마커를 눌러 옮기는 것은 매물 넘기기가 아니라 기존 이동(fly)을 그대로 쓴다.
+  expect(screen.getByLabelText('지도 중심')).toHaveAttribute('data-move', 'fly');
   expect(sheet.getByRole('button', { name: '이전 매물' })).toBeDisabled();
   expect(sheet.getByText('3개 중 1번째')).toBeInTheDocument();
 
@@ -122,6 +127,8 @@ it('휴대폰에서 매물 뱃지를 고르면 바텀시트로 보고, 이전 �
   expect(sheet.getByRole('link', { name: '둘째 방' })).toBeInTheDocument();
   // 이전, 다음으로 넘겨도 목록 카드를 눌렀을 때처럼 지도를 그 매물로 옮긴다.
   expect(screen.getByLabelText('지도 중심')).toHaveTextContent('37.6,127');
+  // 화살표로 넘길 때는 줄였다가 옮기고 다시 확대하지 않고, 확대 단계를 둔 채 한 번에 옮긴다.
+  expect(screen.getByLabelText('지도 중심')).toHaveAttribute('data-move', 'direct');
   expect(map.getByRole('button', { name: '둘째 방' })).toHaveAttribute('aria-pressed', 'true');
   expect(map.getByRole('button', { name: '첫째 방' })).toHaveAttribute('aria-pressed', 'false');
 

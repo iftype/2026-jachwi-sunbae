@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,14 +45,17 @@ const route = {} as ReturnType<typeof usePropertyRoute>;
 
 const renderPanel = (property: MyPropertyRow, hasDestination = true) =>
   render(
-    <FinderPropertyPanel
-      property={property}
-      destination={destination as NeighborhoodPreviewContext['destination']}
-      route={route}
-      commuteMaxMinutes={60}
-      hasDestination={hasDestination}
-      onDeleted={() => undefined}
-    />,
+    // 매물 상세의 주변 지도 칸이 매물 사진 마커를 받는 조회 훅을 함께 부른다. 이 칸은 지도를 두지 않아 조회는 일어나지 않는다.
+    <QueryClientProvider client={new QueryClient()}>
+      <FinderPropertyPanel
+        property={property}
+        destination={destination as NeighborhoodPreviewContext['destination']}
+        route={route}
+        commuteMaxMinutes={60}
+        hasDestination={hasDestination}
+        onDeleted={() => undefined}
+      />
+    </QueryClientProvider>,
   );
 
 describe('FinderPropertyPanel 주변 인프라', () => {

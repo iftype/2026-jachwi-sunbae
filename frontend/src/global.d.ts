@@ -33,6 +33,8 @@ type NaverMap = {
     fromCoordToOffset?: (coord: NaverLatLng) => NaverPoint;
   };
   morph?: (center: NaverLatLng, zoom: number, options: { duration: number; easing: string }) => void;
+  /** 확대 단계는 두고 가운데만 옮긴다. 옮길 거리가 화면보다 멀면 SDK가 애니메이션 없이 바로 옮긴다. */
+  panTo?: (center: NaverLatLng, options?: { duration: number; easing: string }) => void;
   /** 지도가 알고 있는 자기 크기(px). 지도 칸이 숨어 있을 때 창 크기가 바뀌면 SDK가 0으로 맞춰 둔다. */
   getSize: () => { width: number; height: number };
   refresh: () => void;

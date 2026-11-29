@@ -311,6 +311,11 @@ const PropertyDetailView = ({ propertyId, detail, backTo, panel }: PropertyDetai
                       propertyId={propertyId}
                       latitude={detail.location.latitude}
                       longitude={detail.location.longitude}
+                      marker={{
+                        name: detail.name,
+                        monthlyRentAmount: detail.monthlyRentAmount,
+                        photo: detail.photoPreview.photos[0] ?? null,
+                      }}
                       showMap={!isDesktop}
                       isEditingLocation={isEditingLocation}
                       onSaveLocation={saveLocation}

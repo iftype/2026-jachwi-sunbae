@@ -138,6 +138,7 @@ const useNaverMap = ({
   hoverCallbackRef.current = onHoverRegion;
   // 남한 밖 좌표를 받아도 지도는 남한 안만 비춘다.
   const boundedCenter = useMemo(() => clampToSouthKorea(center), [center.latitude, center.longitude]);
+  const centerMove = center.move ?? 'fly';
   const engine = useMemo(
     () => naverEngine(config.naverMapClientId ?? '', customStyleId),
     [config.naverMapClientId, customStyleId],
@@ -344,10 +345,15 @@ const useNaverMap = ({
     const startedAt = performance.now();
     const target = { startedAt, settleMs: VIEW_SETTLE_MS, ...boundedCenter, level };
     viewTargetRef.current = target;
-    const duration = engine.animateView(map, engine.latLng(boundedCenter.latitude, boundedCenter.longitude), level);
+    const targetCenter = engine.latLng(boundedCenter.latitude, boundedCenter.longitude);
+    // 매물 넘기기는 줄였다가 옮기고 다시 확대하지 않고 한 번에 옮긴다.
+    const duration =
+      centerMove === 'direct'
+        ? engine.moveView(map, targetCenter, level)
+        : engine.animateView(map, targetCenter, level);
     // 먼 곳은 줄였다가 옮기고 다시 확대하느라 오래 걸린다. 그 사이 단계마다 오는 idle을 도착으로 받지 않게 기다릴 시간을 늘린다.
     target.settleMs = Math.max(VIEW_SETTLE_MS, duration - NEAR_MOVE_MS + VIEW_SETTLE_MS);
-  }, [boundedCenter, engine, liveMode, mapReady, animateView, level]);
+  }, [boundedCenter, centerMove, engine, liveMode, mapReady, animateView, level]);
 
   useEffect(() => {
     if (
