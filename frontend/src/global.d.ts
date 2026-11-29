@@ -153,6 +153,8 @@ type NaverPanorama = {
   getLocation: () => { panoId: string; coord: NaverLatLng; photodate?: unknown } | null;
   setVisible: (visible: boolean) => void;
   setSize?: (size: { width: number; height: number }) => void;
+  /** 그 자리에서 가장 가까운 촬영 지점(반경 300m)으로 옮긴다. `pano_status`와 `pano_changed`가 따른다. */
+  setPosition?: (position: NaverLatLng) => void;
 };
 
 declare module '*.svg' {

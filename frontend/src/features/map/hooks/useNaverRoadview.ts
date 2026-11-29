@@ -1,13 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 
-import { usePublicConfig } from '@/shared/config/PublicConfigContext';
-
 import type { MapCoordinate } from '../lib/mapLocation';
-import { loadNaverPanorama } from '../lib/naverMapEngine';
 import { type MountedRoadview, mountNaverRoadview } from '../lib/naverRoadview';
 import { isPovAway, roadviewPovToward, type RoadviewResult, type RoadviewSight } from '../lib/roadview';
 import { roadviewSightStore } from '../lib/roadviewSightStore';
+import useNaverPanoramaSdk from './useNaverPanoramaSdk';
 
 /** 이보다 덜 돌렸으면 지도의 시야를 다시 그리지 않는다. */
 const SIGHT_STEP_DEGREES = 1;
@@ -21,20 +18,8 @@ export type NaverRoadviewState =
  * 받은 뒤 `viewRef`를 붙인 칸에 로드뷰를 띄운다. 찾은 로드뷰의 촬영 지점과 시야는 `roadviewSightStore`에 올려 같은 화면의 지도가 그린다. 결과는 처음 찾은 한 번만 남기므로, 자리가 바뀌면 부르는 쪽이 새로 붙인다(key).
  */
 const useNaverRoadview = (target: MapCoordinate, enabled: boolean) => {
-  const config = usePublicConfig();
-  const clientId = config.mapProviderMode === 'naver' ? (config.naverMapClientId ?? '') : '';
-  const isLive = clientId !== '';
-  const sdk = useQuery({
-    queryKey: ['naver-panorama-sdk', clientId],
-    queryFn: async () => {
-      await loadNaverPanorama(clientId);
-      return true;
-    },
-    enabled: isLive && enabled,
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-    retry: false,
-  });
+  const sdk = useNaverPanoramaSdk(enabled);
+  const isLive = sdk.isLive;
   const [result, setResult] = useState<RoadviewResult | null>(null);
   /** 사용자가 끌어서 처음 시야(매물 쪽)에서 벗어났는지. `처음 방향` 버튼을 이때만 보인다. */
   const [isAway, setIsAway] = useState(false);
@@ -91,7 +76,7 @@ const useNaverRoadview = (target: MapCoordinate, enabled: boolean) => {
       : (result ?? { status: 'loading' });
   return {
     state,
-    isSdkReady: sdk.isSuccess,
+    isSdkReady: sdk.isReady,
     viewRef,
     isAway,
     /** 처음 시야(매물 쪽 방향, 기울기, 넓이)로 되돌린다. 지도의 시야 부채꼴도 따라 돈다. */

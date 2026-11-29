@@ -11,24 +11,30 @@ import AuthenticatedPhoto from '../authenticated-photo/AuthenticatedPhoto';
 import PropertyAddress from '../property-address/PropertyAddress';
 import PropertyPlaceholderPhoto from '../property-placeholder-photo/PropertyPlaceholderPhoto';
 import PropertyPrice from '../property-price/PropertyPrice';
+import PropertyRoadviewThumb from '../property-roadview-thumb/PropertyRoadviewThumb';
 
 type PropertyPhotoThumbnailProps = {
   property: PropertySummary;
   onActivate?: () => void;
+  showRoadview?: boolean;
 };
 
 /** 목록 카드에는 대표 사진 한 장만 보여 준다. 나머지 사진은 매물 상세에서 본다. */
-const PropertyPhotoThumbnail = ({ property, onActivate }: PropertyPhotoThumbnailProps) => {
+const PropertyPhotoThumbnail = ({ property, onActivate, showRoadview = false }: PropertyPhotoThumbnailProps) => {
   const [failed, setFailed] = useState(false);
   const photo = property.representativePhoto ?? property.photos?.[0] ?? null;
   const contentUrl = photo?.thumbnailUrl ?? property.photoUrls?.[0];
+  const { latitude, longitude } = property.location;
 
   return (
     <button type="button" className={styles.photo} aria-label={`${property.name} 상세 보기`} onClick={onActivate}>
       {contentUrl === undefined || failed ? (
         <div className={styles.emptyPhoto} role="img" aria-label="등록된 사진 없음">
-          {/* 사진이 없는 매물은 기본 이미지(집 그림)로 채운다. */}
+          {/* 사진이 없는 매물은 기본 이미지(집 그림)로 채운다. 선택한 매물 카드는 그 위에 로드뷰 한 장면을 덮는다. */}
           <PropertyPlaceholderPhoto />
+          {showRoadview && latitude !== null && longitude !== null && (
+            <PropertyRoadviewThumb key={`${latitude},${longitude}`} latitude={latitude} longitude={longitude} />
+          )}
         </div>
       ) : photo !== null ? (
         <AuthenticatedPhoto
@@ -60,6 +66,8 @@ type PropertyCardProps = {
   meta?: ReactNode;
   /** 이름 위에 붙이는 작은 한 줄. 본 방 기록은 목적지까지 거리를 둔다. */
   eyebrow?: ReactNode;
+  /** 사진이 없을 때 집 그림 위에 매물 자리의 로드뷰 한 장면을 덮는다. 선택한 매물 카드 하나에만 켠다(목록에는 켜지 않는다). */
+  showRoadview?: boolean;
 };
 
 const PropertyCard = ({
@@ -72,6 +80,7 @@ const PropertyCard = ({
   actions,
   meta,
   eyebrow,
+  showRoadview = false,
 }: PropertyCardProps) => {
   const navigate = useNavigate();
   const detailPath = to ?? propertyDetailPath(property.propertyId);
@@ -82,6 +91,7 @@ const PropertyCard = ({
       <div className={styles.visual}>
         <PropertyPhotoThumbnail
           property={property}
+          showRoadview={showRoadview}
           onActivate={() =>
             onOpen !== undefined ? onOpen() : navigate(detailPath, { state: { returnTo, returnState } })
           }
@@ -180,6 +190,7 @@ const styles = {
 
   emptyPhoto: css`
     label: PropertyCard-emptyPhoto;
+    position: relative;
     display: grid;
     width: 100%;
     height: 100%;
