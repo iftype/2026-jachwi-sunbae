@@ -1,5 +1,6 @@
 import { css } from '@emotion/css';
 
+import { formatTransactionCount } from '@/features/map/api/commuteApi';
 import useDelayedLoading from '@/shared/lib/hooks/useDelayedLoading';
 
 import type { NeighborhoodPlace } from '../../hooks/useNeighborhoodPlaces';
@@ -82,7 +83,17 @@ const MapInfo = ({ subject, preview, my, onSelectProperty, property, phoneAction
               {area.stations[0] && <span>{area.stations[0].stopName}에서 출발</span>}
             </dd>
             <dt>월세 시세</dt>
-            <dd>{area.rent ? formatRentPair(area.rent) : '거래가 적어 시세를 내지 않았어요'}</dd>
+            {/* 시세 옆에 거래 건수를 붙여, 몇 건으로 낸 시세인지 같이 보이게 한다. 시트 높이가 늘지 않게 한 줄에 둔다. */}
+            <dd>
+              {area.rent ? (
+                <span className={styles.rent}>
+                  {formatRentPair(area.rent)}
+                  <small>거래 {formatTransactionCount(area.rent.transactionCount)}</small>
+                </span>
+              ) : (
+                '거래가 적어 시세를 내지 않았어요'
+              )}
+            </dd>
           </dl>
           {/* 다방 링크는 정보 글 오른쪽에 정사각형 타일로 고정한다. */}
           <ListingLink areaName={area.name} center={area.center} onOpen={preview.openListing} />
@@ -176,6 +187,14 @@ const styles = {
       font-size: 0.75rem;
       font-weight: 500;
     }
+  `,
+
+  rent: css`
+    label: MapInfo-rent;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.4rem;
   `,
 
   /* 소요시간: 색 뱃지와 가는 방법을 한 줄에 놓는다. */

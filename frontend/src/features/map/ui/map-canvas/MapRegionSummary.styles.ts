@@ -137,6 +137,12 @@ export const rentLabel = css`
     color: #444a55;
   }
 
+  & > small {
+    font-size: 10px;
+    color: #6b7280;
+    white-space: nowrap;
+  }
+
   & b[data-empty='true'] {
     color: #868b94;
     font-weight: 500;
@@ -148,7 +154,8 @@ export const rentLabel = css`
   }
 
   /* 멀리 볼 때는 동 이름만 남긴다. 통근 시간과 월세는 읽기 도구 이름(aria-label)에 그대로 있다. */
-  &[data-compact='true'] > span {
+  &[data-compact='true'] > span,
+  &[data-compact='true'] > small {
     display: none;
   }
 
@@ -200,6 +207,22 @@ export const savedStar = css`
   color: #2554b8;
   font-size: 10px;
   font-style: normal;
+`;
+
+/** 추천 동 이름 앞의 `추천` 배지. 통근 색(파랑, 초록, 빨강)과 찜 파랑과 겹치지 않는 노랑 계열 글자 칸으로 둔다. */
+export const recommendedBadge = css`
+  label: MapRegionSummary-recommendedBadge;
+  display: inline-block;
+  margin-right: 3px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: #fff0c2;
+  color: #8a5a00;
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: 1px;
 `;
 
 /** 휴대폰 지도의 동 이름표. `동 이름 통근 시간` 한 줄짜리 작은 알약으로 두고, 월세는 동네 시트에서 본다. */

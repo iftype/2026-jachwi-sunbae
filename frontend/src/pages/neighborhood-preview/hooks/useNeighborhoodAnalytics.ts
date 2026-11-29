@@ -5,6 +5,14 @@ import { trackPostHogEvent } from '@/shared/lib/analytics/posthog';
 import { EXPLORE_PATH } from '@/shared/lib/navigation/appPaths';
 
 type SearchConditions = { maxMinutes: number; maxTransfers: number; maxRent: number };
+/** 고른 동이 어떤 동이었는지. 거래가 많은 동, 추천 배지를 단 동을 고르는지 보려고 함께 보낸다. */
+export type AreaSelection = {
+  adminDongCode: string;
+  /** 시세를 낸 거래 건수. 거래가 5건보다 적어 서버가 시세를 비운 동은 null이다. */
+  transactionCount: number | null;
+  /** 지도에서 `추천` 배지를 단 동인지. 월세 조건 안이고 거래가 `SPARSE_RENT_TRANSACTIONS`건 이상인 동이다. */
+  isRecommended: boolean;
+};
 type AnalyticsOptions = {
   mock: boolean;
   analyzing: boolean;
@@ -88,7 +96,12 @@ const useNeighborhoodAnalytics = (options: AnalyticsOptions) => {
     cancelSearch: () => {
       search.current = null;
     },
-    selectArea: () => capture('neighborhood_area_selected'),
+    selectArea: (area: AreaSelection) =>
+      capture('neighborhood_area_selected', {
+        admin_dong_code: area.adminDongCode,
+        transaction_count: area.transactionCount,
+        is_recommended: area.isRecommended,
+      }),
     changeStation: () => capture('commute_departure_station_changed'),
     openListing: () => capture('neighborhood_listing_link_clicked', { provider: 'dabang' }),
     /** 동네를 고른 결과 지도의 분류 레일(메모, 병원, 교통, 학교, 편의)을 켜거나 끌 때. */

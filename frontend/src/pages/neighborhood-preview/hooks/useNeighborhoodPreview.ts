@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { markFinderUsed } from '@/pages/design-records/model/finderUsed';
 import { ApiError } from '@/features/auth/api/apiClient';
-import { commuteAreaToRegion, rentLabelOf } from '@/features/map/api/commuteApi';
+import { commuteAreaToRegion, hasActiveRentTrades, rentLabelOf } from '@/features/map/api/commuteApi';
 import { fetchCommuteRoute } from '@/features/map/api/commuteRouteApi';
 import { reverseGeocode, searchPlacesAndAddresses } from '@/features/map/api/mapApi';
 import { useCommuteAreas } from '@/features/map/api/useCommuteAreas';
@@ -225,8 +225,8 @@ const useNeighborhoodPreview = () => {
   });
   // 월세 조건 밖 동네도 지도에서 빼지 않고 회색으로 깔아, 가깝지만 비싸서 빠진 동네가 어디인지 보이게 한다. 랭킹에는 넣지 않는다.
   // 월세 시세가 없는 동네는 조건과 상관없이 점선 테두리 회색으로 그리고 라벨에 `월세 정보 없음`을 적는다.
+  const inRentCodes = useMemo(() => new Set(areas?.map((area) => area.adminDongCode)), [areas]);
   const regions = useMemo(() => {
-    const inRent = new Set(areas?.map((area) => area.adminDongCode));
     return (allAreas ?? []).map((area) =>
       area.rent === null
         ? {
@@ -236,7 +236,7 @@ const useNeighborhoodPreview = () => {
             appearance: NO_RENT_COLOR,
             drawStage: commuteBand(area.commuteMinutes),
           }
-        : inRent.has(area.adminDongCode)
+        : inRentCodes.has(area.adminDongCode)
           ? {
               ...commuteAreaToRegion(area),
               summary: undefined,
@@ -252,7 +252,7 @@ const useNeighborhoodPreview = () => {
               drawStage: OUT_OF_RENT_DRAW_STAGE,
             },
     );
-  }, [allAreas, areas]);
+  }, [allAreas, inRentCodes]);
   const analyzePoint = (point: typeof mapCandidate) => {
     analytics.startSearch({ maxMinutes, maxTransfers, maxRent });
     // 본 방 기록에서 매물마다 이 장소까지 통근 시간을 보여 주려고 기억한다.
@@ -569,7 +569,13 @@ const useNeighborhoodPreview = () => {
     selectRegion: (id: string | null, options?: { openDetails?: boolean; focus?: 'route' | 'area' | 'none' }) => {
       // 회색(월세 조건 밖) 동네도 지도에서 고를 수 있어 받은 동네 전체에서 찾는다.
       const area = allAreas?.find((area) => area.adminDongCode === id);
-      if (area) analytics.selectArea();
+      if (area)
+        analytics.selectArea({
+          adminDongCode: area.adminDongCode,
+          transactionCount: area.rent?.transactionCount ?? null,
+          // 지도에서 `추천` 배지를 단 동(월세 조건 안이고 거래가 활발한 동)인지. 배지와 같은 기준이다.
+          isRecommended: inRentCodes.has(area.adminDongCode) && hasActiveRentTrades(area),
+        });
       // 동네를 골라도 지도의 확대 단계와 위치는 바꾸지 않는다. 카드만 띄운다(`focus` 옵션은 호출부 호환용으로만 남긴다).
       setSelectedId(id);
       setSelectedStopId(area?.stations[0]?.stopId ?? null);
