@@ -6,6 +6,7 @@ import ChecklistProgressBar from '@/features/checklist/ui/checklist-progress-bar
 import { propertyDetailPath } from '@/shared/lib/navigation/appPaths';
 
 import type { PropertyReturnPath } from '../../lib/propertyNavigation';
+import { propertyThumbnail } from '../../lib/propertyThumbnail';
 import type { PropertySummary } from '../../model/Property';
 import AuthenticatedPhoto from '../authenticated-photo/AuthenticatedPhoto';
 import PropertyAddress from '../property-address/PropertyAddress';
@@ -22,8 +23,7 @@ type PropertyPhotoThumbnailProps = {
 /** 목록 카드에는 대표 사진 한 장만 보여 준다. 나머지 사진은 매물 상세에서 본다. */
 const PropertyPhotoThumbnail = ({ property, onActivate, showRoadview = false }: PropertyPhotoThumbnailProps) => {
   const [failed, setFailed] = useState(false);
-  const photo = property.representativePhoto ?? property.photos?.[0] ?? null;
-  const contentUrl = photo?.thumbnailUrl ?? property.photoUrls?.[0];
+  const { photo, contentUrl } = propertyThumbnail(property);
   const { latitude, longitude } = property.location;
 
   return (
@@ -66,7 +66,7 @@ type PropertyCardProps = {
   meta?: ReactNode;
   /** 이름 위에 붙이는 작은 한 줄. 본 방 기록은 목적지까지 거리를 둔다. */
   eyebrow?: ReactNode;
-  /** 사진이 없을 때 집 그림 위에 매물 자리의 로드뷰 한 장면을 덮는다. 선택한 매물 카드 하나에만 켠다(목록에는 켜지 않는다). */
+  /** 사진이 없을 때 집 그림 위에 매물 자리의 로드뷰 한 장면을 덮는다. 고른 매물 카드 하나에만 켠다(고른 카드가 없는 목록에는 켜지 않는다). */
   showRoadview?: boolean;
 };
 
