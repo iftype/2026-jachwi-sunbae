@@ -1,9 +1,8 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 매물 상세: 리스트에서 매물을 열어 정보 탭을 보고, 대표 사진을 크게 열어 넘긴 뒤 닫는다.
 test('매물 상세: 정보 탭을 보고 사진을 크게 열어 넘기고 닫는다', async ({ page, shot }) => {
   await page.goto('/');
-  await dismissGuide(page);
   await page
     .getByRole('navigation', { name: '하단 탭' })
     .getByRole('button', { name: /내 기록/ })

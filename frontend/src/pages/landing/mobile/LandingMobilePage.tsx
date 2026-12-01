@@ -30,7 +30,7 @@ type LandingMobilePageProps = {
   returnTo?: string;
 };
 
-/** 휴대폰 랜딩. 글, 버튼, 영상을 위에서부터 쌓고, 기능마다 휴대폰으로 찍은 운영 화면을 보여준다. */
+/** 휴대폰 랜딩. 로고 밑에 영상, 그 아래 글과 버튼을 쌓고, 기능마다 휴대폰으로 찍은 운영 화면을 보여준다. */
 const LandingMobilePage = ({ search, returnTo }: LandingMobilePageProps) => (
   <main className={styles.page}>
     <section className={styles.hero} aria-labelledby="landing-title">
@@ -38,13 +38,7 @@ const LandingMobilePage = ({ search, returnTo }: LandingMobilePageProps) => (
         <img src={logo} srcSet={`${logo} 1x, ${logo2x} 2x`} width={28} height={28} alt="" />
         자취선배
       </p>
-      <h1 id="landing-title">
-        {HERO_TITLE[0]}
-        <br />
-        {HERO_TITLE[1]}
-      </h1>
-      <p className={styles.lead}>{HERO_LEAD}</p>
-      <LandingGetStarted search={search} returnTo={returnTo} position="top" layout="stack" />
+      {/* 휴대폰은 첫 화면에서 바로 앱이 움직이는 모습을 보도록 영상을 로고 바로 밑에 둔다. */}
       <figure className={styles.video}>
         <video
           src={introVideo}
@@ -61,6 +55,13 @@ const LandingMobilePage = ({ search, returnTo }: LandingMobilePageProps) => (
           onClick={(event) => openVideoFullscreen(event.currentTarget)}
         />
       </figure>
+      <h1 id="landing-title">
+        {HERO_TITLE[0]}
+        <br />
+        {HERO_TITLE[1]}
+      </h1>
+      <p className={styles.lead}>{HERO_LEAD}</p>
+      <LandingGetStarted search={search} returnTo={returnTo} position="top" layout="stack" />
     </section>
 
     {STORIES.map((story, index) => (
@@ -178,7 +179,7 @@ const styles = {
 
   video: css`
     label: LandingMobilePage-video;
-    margin: 2rem 0 0;
+    margin: 1.25rem 0 0;
     overflow: hidden;
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-app-shell);

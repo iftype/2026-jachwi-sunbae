@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { propertySummaryFixture } from '@/app/mocks/fixtures/propertyFixtures';
 import type { RoadviewResult } from '@/features/map/lib/roadview';
+import type { PropertySummary } from '@/features/property/model/Property';
 import PropertyCard from '@/features/property/ui/property-card/PropertyCard';
 import { PublicConfigProvider } from '@/shared/config/PublicConfigContext';
 
@@ -54,7 +55,7 @@ const noPhoto = {
   photos: [],
 };
 
-const renderCard = (showRoadview: boolean, property = noPhoto) =>
+const renderCard = (showRoadview: boolean, property: PropertySummary = noPhoto) =>
   render(
     <MemoryRouter initialEntries={['/']}>
       <QueryClientProvider client={new QueryClient()}>
@@ -97,5 +98,23 @@ it('로드뷰가 없는 자리는 집 그림만 남긴다', async () => {
 it('목록 카드(기본)는 로드뷰를 받지 않는다', () => {
   renderCard(false);
   expect(sdk.loadNaverPanorama).not.toHaveBeenCalled();
+  expect(sdk.attachRoadviewThumb).not.toHaveBeenCalled();
+});
+
+const withPhoto = { ...noPhoto, representativePhoto: null, photos: [], photoUrls: ['https://example.com/room.jpg'] };
+
+it('사진이 있어도 고른 매물 카드는 로드뷰를 먼저 덮고, 로드뷰가 없으면 사진이 그대로 보인다', async () => {
+  renderCard(true, withPhoto);
+  expect(screen.getByRole('img', { name: `${noPhoto.name} 대표 사진` })).toBeInTheDocument();
+  await waitFor(() => expect(sdk.attachRoadviewThumb).toHaveBeenCalled());
+  act(() =>
+    report({ status: 'ready', shot: { latitude: 37.48, longitude: 126.93 }, distanceMeters: 10, photoDate: null }),
+  );
+  expect(screen.getByText('로드뷰')).toBeInTheDocument();
+});
+
+it('사진이 있는 고르지 않은 목록 카드는 사진만 보이고 로드뷰를 받지 않는다', () => {
+  renderCard(false, withPhoto);
+  expect(screen.getByRole('img', { name: `${noPhoto.name} 대표 사진` })).toBeInTheDocument();
   expect(sdk.attachRoadviewThumb).not.toHaveBeenCalled();
 });

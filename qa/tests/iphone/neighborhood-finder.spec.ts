@@ -1,4 +1,4 @@
-import { dismissGuide, dragBy, expect, MAP_SDK_MODE, MAP_SKIP_REASON, test } from '../../src/iphone';
+import { dragBy, expect, MAP_SDK_MODE, MAP_SKIP_REASON, test } from '../../src/iphone';
 
 // 동네 찾기: 출퇴근 장소를 입력해 고르고 찾으면 결과 동네가 지도에 붙고, 동네를 누르면 아래 시트가 열린다. 시트는 끌어 내려 닫는다.
 test('동네 찾기: 출퇴근 장소를 입력해 찾으면 결과 동네가 나오고 동네 시트를 열고 끌어 닫는다', async ({
@@ -7,7 +7,6 @@ test('동네 찾기: 출퇴근 장소를 입력해 찾으면 결과 동네가 �
 }) => {
   test.skip(MAP_SDK_MODE === 'stub', MAP_SKIP_REASON);
   await page.goto('/explore');
-  await dismissGuide(page);
 
   await page.getByRole('textbox', { name: '출퇴근 장소' }).fill('시청');
   await page.getByRole('list', { name: '주소 검색 결과' }).getByRole('button').first().click();

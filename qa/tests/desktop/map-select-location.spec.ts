@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 위치 선택(데스크탑): 데스크탑은 /map/select-location 으로 가지 않는다. 좌표 없는 매물의 `지도에서 고르기`를 누르면
 // 옆의 본 방 기록 지도가 위치 고르기 상태(`지도를 눌러 새 위치를 고르세요.`)가 되고 주소는 매물 상세 그대로다.
@@ -13,7 +13,6 @@ test('위치 선택: 데스크탑은 옆 지도에서 위치를 고른다', asyn
   });
 
   await page.goto('/properties/11');
-  await dismissGuide(page);
   await page.getByRole('button', { name: /^주소 .*, 수정$/ }).click();
   await page.getByRole('button', { name: '지도에서 고르기' }).click();
 

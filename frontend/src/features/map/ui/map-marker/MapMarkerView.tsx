@@ -502,6 +502,13 @@ const styles = {
       background: #fff;
       box-shadow: 0 1px 5px rgb(0 0 0 / 18%);
     }
+
+    /* 멀리 볼 때는 이름과 월세 글자를 숨기므로, 글이 있던 카드도 흰 바탕과 오른쪽 여백 없이 사진만 남긴다. 남기면 사진 오른쪽이 하얀 빈칸이 된다. */
+    [data-far='true'] &[data-has-text] {
+      padding-right: 0;
+      background: transparent;
+      box-shadow: none;
+    }
   `,
 
   photoCount: css`
@@ -535,6 +542,11 @@ const styles = {
     /* 글이 붙은 카드에서는 사진이 카드 왼쪽 끝에 맞닿으므로 오른쪽 모서리는 직각이다. */
     [data-has-text] > & {
       border-radius: 0.9rem 0 0 0.9rem;
+    }
+
+    /* 멀리 볼 때 글자를 숨기면 사진만 남으므로 네 모서리를 다시 둥글게 한다. */
+    [data-far='true'] [data-has-text] > & {
+      border-radius: 0.9rem;
     }
     object-fit: cover;
     pointer-events: none;

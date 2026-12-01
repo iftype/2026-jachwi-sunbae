@@ -20,7 +20,7 @@
 
 Preconditions: doctor 통과, `frontend/.env.local`에 네이버 키가 있다(스냅샷에 `NAVER` 링크가 보이면 실제 지도). 새 `isolatedContext`는 새 익명 회원이다.
 
-- **열기.** `new_page http://localhost:3217/`(`isolatedContext` 지정), `wait_for`로 `NAVER`를 기다린다. 첫 방문에는 지도 안에 `이렇게 방을 기록해요. 빈 곳을 눌러 메모도 남겨요`와 `확인` 버튼이 있다. 먼저 `확인`을 누른다.
+- **열기.** `new_page http://localhost:3217/`(`isolatedContext` 지정), `wait_for`로 `NAVER`를 기다린다.
 - **마커와 리스트.** 리스트 카드 링크 `(미리보기) 코엑스 근처`와 지도의 버튼 마커 `(미리보기) 코엑스 근처`가 둘 다 있다.
 - **주소 검색.** `주소 검색` 텍스트박스에 `fill`하면 `검색` 버튼을 누르지 않아도 제안 버튼이 뜬다. 첫 제안을 누르면 지도가 옮겨 가고 `GET /api/maps/search`, `GET /api/maps/geocode`, 옮겨진 범위의 `GET /api/street-memos?minLatitude=..` 가 200이다.
 - **동네 필터.** `강남구1`을 누르면 제목 `강남구 매물 1개`와 `전체 리스트로 돌아가기`가 나온다.

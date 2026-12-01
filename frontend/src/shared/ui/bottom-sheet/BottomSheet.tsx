@@ -2,6 +2,7 @@ import { css, cx } from '@emotion/css';
 import type { CSSProperties, PointerEvent, ReactNode } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
+import { focusElement } from '@/shared/lib/focus/focusElement';
 import { MAP_LAYER } from '@/shared/lib/map-layers/mapLayers';
 
 import Icon from '../icon/Icon';
@@ -166,7 +167,8 @@ const BottomSheet = ({
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    (showCloseButton ? closeButtonRef.current : resizable ? handleRef.current : sheetRef.current)?.focus({
+    // 터치로 열었으면 초점 테두리 없이 초점만 옮긴다. 키보드로 열었을 때만 테두리가 보인다.
+    focusElement(showCloseButton ? closeButtonRef.current : resizable ? handleRef.current : sheetRef.current, {
       preventScroll: true,
     });
   }, [showCloseButton, resizable]);

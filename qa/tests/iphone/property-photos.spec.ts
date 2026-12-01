@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 매물 사진: 매물 상세의 사진 칸에서 사진 관리(/properties/:id/photos)로 들어가 대표 사진을 바꾼다.
 // 대표 지정 요청이 성공하고 고른 사진이 대표로 눌려야 한다. 목 서버는 상태를 기억하므로 끝에 대표를 처음 사진으로 되돌린다
@@ -8,7 +8,6 @@ import { dismissGuide, expect, test } from '../../src/iphone';
 
 test('매물 사진: 대표 사진을 바꾼다', async ({ page, shot }) => {
   await page.goto('/properties/10');
-  await dismissGuide(page);
   await page.getByRole('link', { name: /사진/ }).first().click();
 
   await expect(page).toHaveURL(/\/properties\/10\/photos$/);

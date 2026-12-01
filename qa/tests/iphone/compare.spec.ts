@@ -1,10 +1,9 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 방 비교: 리스트의 `비교하고 PDF로 받기`로 /compare 에 들어가 매물 둘을 고르고 비교 PDF를 받는다.
 // 지금 /compare 는 비교 표 대신 고른 매물을 PDF 한 장으로 받는 화면이다.
 test('방 비교: 매물 둘을 골라 비교 PDF를 받는다', async ({ page, shot }) => {
   await page.goto('/');
-  await dismissGuide(page);
   await page
     .getByRole('navigation', { name: '하단 탭' })
     .getByRole('button', { name: /내 기록/ })

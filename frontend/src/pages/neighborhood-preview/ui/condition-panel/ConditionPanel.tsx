@@ -109,6 +109,7 @@ const ConditionPanel = ({
           <Button
             className={styles.submit}
             fullWidth
+            data-tutorial="finder-submit"
             disabled={disabled || !canSubmit || !preview.hasChosenMapPoint || !preview.isValidCommuteTime}
             onClick={onSubmit}
           >

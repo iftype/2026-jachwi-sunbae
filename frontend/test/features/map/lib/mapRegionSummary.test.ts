@@ -137,8 +137,8 @@ it('휴대폰 이름표 겹침 계산은 `추천` 배지 너비까지 넣어, �
     rentLabel: { price: '55만', count: 100, sparse: false, filteredOut: false, commute: '5분', recommended },
   });
   const level = 3;
-  const plain = [chipRegion('a', 127.03, false), chipRegion('b', 127.03145, false)];
-  const badged = [chipRegion('a', 127.03, true), chipRegion('b', 127.03145, true)];
+  const plain = [chipRegion('a', 127.03, false), chipRegion('b', 127.0319, false)];
+  const badged = [chipRegion('a', 127.03, true), chipRegion('b', 127.0319, true)];
   expect(pickVisibleChips(plain, null, level).size).toBe(2);
   expect(pickVisibleChips(badged, null, level).size).toBe(1);
 });

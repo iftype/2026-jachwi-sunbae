@@ -4,7 +4,6 @@ import { reverseGeocode } from '@/features/map/api/mapApi';
 import { useAdminDongBookmarks } from '@/features/map/api/useAdminDongBookmarks';
 import { useBookmarkedRegionRents } from '@/features/map/api/useBookmarkedRegionRents';
 import { BOOKMARK_LABEL_HALF_HEIGHT, useBookmarkedRegions } from '@/features/map/api/useBookmarkedRegions';
-import useMapTip from '@/features/map/hooks/useMapTip';
 import {
   bookmarkRentCardRows,
   bookmarkRentNote,
@@ -18,7 +17,6 @@ import {
 } from '@/features/map/lib/propertyMarkerGroups';
 import type { MapAddress, MapBounds, MapMarker } from '@/features/map/model/Map';
 import type { MapCanvasProps, MapCoordinateMenu, MapTapAction } from '@/features/map/model/MapCanvas';
-import { isPreviewProperty } from '@/features/property/model/sampleProperties';
 import useStreetMemoLayer from '@/features/street-memo/hooks/useStreetMemoLayer';
 import { MEMO_INDIVIDUAL_MAX_LEVEL } from '@/features/street-memo/lib/streetMemoDongGroups';
 import { focusOnMemos } from '@/features/street-memo/lib/streetMemoFocus';
@@ -29,7 +27,6 @@ import useIsDesktop from '@/shared/lib/hooks/useIsDesktop';
 import { setDetailCollapsed } from '@/shared/ui/list-detail-layout/detailCollapse';
 
 import { readBookmarkLayerOn, writeBookmarkLayerOn } from '../model/bookmarkLayer';
-import { FIRST_PROPERTY_TIP_KEY, RECORDS_TAP_TIP_KEY, SHOW_FIRST_PROPERTY_TIP } from '../model/mapTapTipKey';
 import { nearestMarkerAt } from '../model/nearestMarker';
 import { SEARCHED_PIN_IMAGE } from '../model/searchedPin';
 import type { RecordsState } from './useRecords';
@@ -353,35 +350,6 @@ const useRecordsMapLayers = (
     // 지도를 옮기면 찍은 자리 말풍선을 닫는다.
     setTapPoint(null);
   };
-  // 첫 안내는 미리보기 매물 마커가 있으면 그 마커에, 없으면 지도 가운데 좌표에 붙인다.
-  const previewMarker = records.markers.find((marker) => isPreviewProperty(marker.id));
-  const tip = useMapTip({
-    storageKey: RECORDS_TAP_TIP_KEY,
-    message: previewMarker
-      ? '이렇게 방을 기록해요. 빈 곳을 눌러 메모도 남겨요'
-      : '지도를 눌러 메모를 남기거나 본 방을 기록해요',
-    placement: previewMarker ? 'below' : 'above',
-    point: previewMarker ?? records.center,
-    // 마커에서 화면 기준 아래로 약 70px 비껴 둬, 말풍선을 눌러도 마커와 겹치지 않고 마커는 그대로 보인다.
-    offsetPx: previewMarker ? { x: 0, y: 70 } : undefined,
-    level: records.level,
-    enabled: records.selected === undefined && memo.mode === null && !isRegistering,
-  });
-  // 첫 매물을 등록한 직후 한 번, 방금 생긴 그 마커에 붙는 말풍선. 지도 아무 곳이나 누르거나 끌면 닫히고 다시 안 뜬다.
-  // 판단은 이 세션에서 방금 만든 매물(`createdId`)이면서 기록이 그 하나뿐일 때다. 두 번째 매물부터는 안 뜬다.
-  const createdMarker =
-    records.createdId === null ? undefined : records.markers.find((marker) => marker.id === records.createdId);
-  const realRecordCount = records.records.filter((record) => !isPreviewProperty(record.id)).length;
-  const firstPropertyTip = useMapTip({
-    storageKey: FIRST_PROPERTY_TIP_KEY,
-    message: '기록했어요. 눌러서 체크리스트와 사진을 채워 보세요',
-    placement: 'below',
-    point: createdMarker ?? records.center,
-    // 마커에서 화면 기준 아래로 약 40px 비껴 둬 방금 생긴 마커를 가리지 않는다.
-    offsetPx: createdMarker ? { x: 0, y: 40 } : undefined,
-    level: records.level,
-    enabled: SHOW_FIRST_PROPERTY_TIP && createdMarker !== undefined && realRecordCount === 1,
-  });
   const allMarkers = useMemo(() => [...recordMarkers, ...markers], [recordMarkers, markers]);
   /** 메모 마커와 겹친 매물 묶음이 아니면 기록한 방 하나의 마커다. */
   const selectMapMarker = (marker: MapMarker) => {
@@ -420,7 +388,6 @@ const useRecordsMapLayers = (
     onCenterChange: (latitude: number, longitude: number) => records.setCenter({ latitude, longitude }),
     onLevelChange: records.setLevel,
     onBoundsChange: rememberBounds,
-    tip: firstPropertyTip ?? tip,
     regions: captionedBookmarkRegions,
     // 찜한 동네의 칠한 영역을 누르면 지도 빈 곳을 누른 것과 같다(메모 남기기, 본 방 기록하기).
     // 찜한 동네 위의 기록과 메모를 눌러도 구역이 먼저 눌릴 수 있어, 누른 자리 아래 마커가 있으면 그 마커의 말풍선을 연다.

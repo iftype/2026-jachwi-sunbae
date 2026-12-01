@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useCallback } from 'react';
 import { createPortal } from 'react-dom';
 
+import { focusElement } from '@/shared/lib/focus/focusElement';
 import BottomSheet from '@/shared/ui/bottom-sheet/BottomSheet';
 import Icon from '@/shared/ui/icon/Icon';
 
@@ -22,7 +23,7 @@ const MealSheet = ({ title, layout, children, onClose }: MealSheetProps) => {
     return () => {
       dialog.close();
       document.body.style.overflow = overflow;
-      if (focused instanceof HTMLElement && focused.isConnected) focused.focus({ preventScroll: true });
+      if (focused instanceof HTMLElement && focused.isConnected) focusElement(focused, { preventScroll: true });
     };
   }, []);
   return createPortal(

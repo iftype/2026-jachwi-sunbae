@@ -22,6 +22,7 @@ const NavRail = ({ items, label }: Props) => {
       key={item.key}
       type="button"
       className={styles.item}
+      data-tutorial={`nav-${item.key}`}
       aria-current={item.isActive ? 'page' : undefined}
       onClick={item.onSelect}
     >

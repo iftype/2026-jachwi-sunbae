@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 마이와 날씨: 하단 탭 `마이`로 들어가 `생활 날씨` 카드를 본다. 웹은 네이티브 푸시가 없어 알림을 켤 수 없으므로
 // 카드는 `알림이 꺼져 있어요`와 `알림은 앱에서 받을 수 있어요.`를 보이고, 토글을 눌러도 설정 저장(PUT)을 보내지 않는다.
@@ -12,7 +12,6 @@ test('마이: 날씨 카드와 홈 머리 날씨를 본다', async ({ page, shot
     if (request.method() === 'PUT' && request.url().includes('/api/members/me/notification-settings')) puts.push(request.url());
   });
   await page.goto('/');
-  await dismissGuide(page);
   await page.getByRole('navigation', { name: '하단 탭' }).getByRole('button', { name: '마이' }).click();
 
   await expect(page).toHaveURL(/\/me$/);

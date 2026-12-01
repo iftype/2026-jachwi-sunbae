@@ -1,4 +1,4 @@
-import { dismissGuide, expect, test } from '../../src/iphone';
+import { expect, test } from '../../src/iphone';
 
 // 저렴한 한 끼: 마이의 바로가기로 들어가 식당, 편의점, 배달 탭을 차례로 연다. 탭마다 주소가 /cheap-meals/<탭>이고
 // 그 탭의 목록 API가 200으로 답해 목록이 그려져야 한다. 목 응답은 frontend/src/app/mocks/handlers/mealHandlers.ts 다.
@@ -11,7 +11,6 @@ test.use({
 
 test('저렴한 한 끼: 식당, 편의점, 배달 탭 목록을 본다', async ({ page, shot }) => {
   await page.goto('/');
-  await dismissGuide(page);
   await page.getByRole('navigation', { name: '하단 탭' }).getByRole('button', { name: '마이' }).click();
   // 현재 위치(위 geolocation) 기준 요청이 끝 상태다.
   const stores = page.waitForResponse((response) =>

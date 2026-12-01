@@ -1,10 +1,9 @@
-import { dismissGuide, dragBy, expect, MAP_SDK_MODE, MAP_SKIP_REASON, test } from '../../src/iphone';
+import { dragBy, expect, MAP_SDK_MODE, MAP_SKIP_REASON, test } from '../../src/iphone';
 
 // 홈 지도: 매물 마커를 누르면 매물 카드 시트가 열리고, 끌어 올리고 내리며, 하단 탭으로 리스트와 다른 탭을 오간다.
 test('홈 지도: 마커를 눌러 매물 카드 시트를 열고 끌며 하단 탭으로 오간다', async ({ page, shot }) => {
   test.skip(MAP_SDK_MODE === 'stub', MAP_SKIP_REASON);
   await page.goto('/');
-  await dismissGuide(page);
 
   await page.getByRole('region', { name: '본 방 기록 지도' }).getByRole('button', { name: '망원동 투룸' }).click();
   const sheet = page.getByRole('region', { name: '선택한 매물' });
