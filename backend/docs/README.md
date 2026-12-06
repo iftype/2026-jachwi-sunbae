@@ -24,7 +24,6 @@
 - [롤백](operations/rollback.md)
 - [모니터링](operations/monitoring.md)
 - [장애 대응](operations/incident-response.md)
-- [월세 수집본 교체 신뢰성 검증](operations/rental-import-reliability.md)
 - [프론트엔드 배포](../../frontend/docs/deployment.md)
 - [Git·GitHub 협업 컨벤션](../../docs/convention/README.md)
 
