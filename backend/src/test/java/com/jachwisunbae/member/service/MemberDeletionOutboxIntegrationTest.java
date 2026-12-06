@@ -3,7 +3,10 @@ package com.jachwisunbae.member.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.jachwisunbae.auth.support.FakeOAuthProvider;
 import com.jachwisunbae.auth.token.OAuthTokenCipher;
+import com.jachwisunbae.support.IntegrationTest;
+import com.jachwisunbae.support.MySqlTestContainer;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -13,24 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
-@Testcontainers
-@SpringBootTest(properties = "auth.oauth.token-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
-@ActiveProfiles("test")
-class MemberDeletionOutboxIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.10")
-            .withCommand("--log-bin-trust-function-creators=1");
+class MemberDeletionOutboxIntegrationTest extends IntegrationTest {
 
     private static final List<String> TABLES = List.of(
             "members", "properties", "property_photos", "refresh_tokens", "member_identities", "oauth_unlink_requests");
@@ -42,7 +34,16 @@ class MemberDeletionOutboxIntegrationTest {
     @Autowired
     private OAuthTokenCipher cipher;
 
+    // 공용 MySQL 컨테이너에서 일반 계정은 트리거를 만들 수 없어, 실패 주입 트리거는 root로 만들고 지운다.
+    private final JdbcTemplate root = new JdbcTemplate(new DriverManagerDataSource(
+            MySqlTestContainer.jdbcUrl(), "root", MySqlTestContainer.get().getPassword()));
+
     private String encryptedToken;
+
+    @DynamicPropertySource
+    static void configure(DynamicPropertyRegistry registry) {
+        registry.add("auth.oauth.token-encryption-key", () -> FakeOAuthProvider.TOKEN_ENCRYPTION_KEY);
+    }
 
     @BeforeEach
     void setUp() {
@@ -72,7 +73,7 @@ class MemberDeletionOutboxIntegrationTest {
 
     @AfterEach
     void removeFailureTrigger() {
-        jdbc.execute("DROP TRIGGER IF EXISTS fail_member_deletion");
+        root.execute("DROP TRIGGER IF EXISTS fail_member_deletion");
     }
 
     @Test
@@ -101,7 +102,7 @@ class MemberDeletionOutboxIntegrationTest {
     void rollsBackEveryChangeWhenDeletionFails(String failurePoint) {
         // given
         List<List<Map<String, Object>>> before = snapshot();
-        jdbc.execute("CREATE TRIGGER fail_member_deletion BEFORE " + failurePoint
+        root.execute("CREATE TRIGGER fail_member_deletion BEFORE " + failurePoint
                 + " FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected member deletion failure'");
 
         // when & then

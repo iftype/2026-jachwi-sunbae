@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.when;
 
 import com.jachwisunbae.auth.client.OAuthProviderClient;
 import com.jachwisunbae.auth.domain.OAuthProvider;
@@ -12,11 +11,12 @@ import com.jachwisunbae.auth.repository.OAuthUnlinkRequestRepository;
 import com.jachwisunbae.auth.scheduler.OAuthUnlinkScheduler;
 import com.jachwisunbae.auth.support.FakeOAuthProvider;
 import com.jachwisunbae.auth.token.OAuthTokenCipher;
-import java.time.Clock;
+import com.jachwisunbae.support.IntegrationTest;
+import com.jachwisunbae.support.MySqlTestContainer;
+import com.jachwisunbae.support.TestClock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -31,27 +31,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
-@Testcontainers
-@SpringBootTest
-@ActiveProfiles("test")
-class OAuthUnlinkServiceIntegrationTest {
+class OAuthUnlinkServiceIntegrationTest extends IntegrationTest {
 
-    @Container
-    @ServiceConnection
-    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.10")
-            .withCommand("--log-bin-trust-function-creators=1");
     private static final FakeOAuthProvider PROVIDER = FakeOAuthProvider.start();
 
     @Autowired
@@ -62,12 +48,14 @@ class OAuthUnlinkServiceIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private OAuthTokenCipher cipher;
-    @MockitoSpyBean
+    @Autowired
     private OAuthProviderClient providers;
-    @MockitoBean
-    private Clock clock;
+    @Autowired
+    private TestClock clock;
 
-    private final AtomicReference<Instant> current = new AtomicReference<>();
+    // 공용 MySQL 컨테이너에서 일반 계정은 트리거를 만들 수 없어, 실패 주입 트리거는 root로 만들고 지운다.
+    private final JdbcTemplate root = new JdbcTemplate(new DriverManagerDataSource(
+            MySqlTestContainer.jdbcUrl(), "root", MySqlTestContainer.get().getPassword()));
 
     @DynamicPropertySource
     static void configure(DynamicPropertyRegistry registry) {
@@ -85,15 +73,13 @@ class OAuthUnlinkServiceIntegrationTest {
     void setUp() {
         PROVIDER.reset();
         jdbc.update("DELETE FROM oauth_unlink_requests");
-        current.set(Instant.now().truncatedTo(ChronoUnit.MICROS));
-        when(clock.instant()).thenAnswer(invocation -> current.get());
-        when(clock.getZone()).thenReturn(ZoneOffset.UTC);
+        clock.set(Instant.now().truncatedTo(ChronoUnit.MICROS));
     }
 
     @AfterEach
     void removeFailureTrigger() {
-        jdbc.execute("DROP TRIGGER IF EXISTS fail_unlink_delete");
-        jdbc.execute("DROP TRIGGER IF EXISTS fail_unlink_reschedule");
+        root.execute("DROP TRIGGER IF EXISTS fail_unlink_delete");
+        root.execute("DROP TRIGGER IF EXISTS fail_unlink_reschedule");
     }
 
     @AfterAll
@@ -137,11 +123,11 @@ class OAuthUnlinkServiceIntegrationTest {
         insertRequest(1, OAuthProvider.APPLE, 0);
         requests.claim(1L, now(), now().plusMinutes(5));
         OAuthUnlinkService restarted = restartedService();
-        current.updateAndGet(value -> value.plus(Duration.ofMinutes(5)).minusMillis(1));
+        clock.advance(Duration.ofMinutes(5).minusMillis(1));
         assertThat(restarted.processDue()).isZero();
 
         // when
-        current.updateAndGet(value -> value.plusMillis(1));
+        clock.advance(Duration.ofMillis(1));
 
         // then
         new OAuthUnlinkScheduler(restarted).unlink();
@@ -156,7 +142,7 @@ class OAuthUnlinkServiceIntegrationTest {
         insertRequest(1, OAuthProvider.APPLE, 0);
         PROVIDER.respondToRevoke(503, "");
         var before = jdbc.queryForMap("SELECT provider_subject, provider_refresh_token FROM oauth_unlink_requests");
-        jdbc.execute("""
+        root.execute("""
                 CREATE TRIGGER fail_unlink_reschedule BEFORE UPDATE ON oauth_unlink_requests
                 FOR EACH ROW
                 BEGIN
@@ -174,9 +160,9 @@ class OAuthUnlinkServiceIntegrationTest {
                 .isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT attempts FROM oauth_unlink_requests", Integer.class)).isZero();
         assertThat(nextAttemptAt()).isEqualTo(now().plusMinutes(5));
-        jdbc.execute("DROP TRIGGER fail_unlink_reschedule");
+        root.execute("DROP TRIGGER fail_unlink_reschedule");
         PROVIDER.respondToRevoke(200, "");
-        current.updateAndGet(value -> value.plus(Duration.ofMinutes(5)));
+        clock.advance(Duration.ofMinutes(5));
         new OAuthUnlinkScheduler(restartedService()).unlink();
         assertThat(PROVIDER.revocations()).hasSize(2);
         assertThat(count()).isZero();
@@ -188,7 +174,7 @@ class OAuthUnlinkServiceIntegrationTest {
     void retriesAfterProviderSuccessAndDatabaseDeleteFailure(OAuthProvider provider) {
         // given
         insertRequest(1, provider, 0);
-        jdbc.execute("""
+        root.execute("""
                 CREATE TRIGGER fail_unlink_delete BEFORE DELETE ON oauth_unlink_requests
                 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'injected unlink delete failure'
                 """);
@@ -199,10 +185,10 @@ class OAuthUnlinkServiceIntegrationTest {
         // then
         assertThat(count()).isOne();
         assertThat(jdbc.queryForObject("SELECT attempts FROM oauth_unlink_requests", Integer.class)).isOne();
-        jdbc.execute("DROP TRIGGER fail_unlink_delete");
+        root.execute("DROP TRIGGER fail_unlink_delete");
         PROVIDER.respondToUnlink(400, "{\"code\":-101,\"msg\":\"not registered user\"}");
         PROVIDER.respondToRevoke(400, "{\"error\":\"invalid_grant\"}");
-        current.updateAndGet(value -> value.plus(Duration.ofMinutes(1)));
+        clock.advance(Duration.ofMinutes(1));
         assertThat(restartedService().processDue()).isOne();
         assertThat(provider == OAuthProvider.KAKAO ? PROVIDER.unlinks() : PROVIDER.revocations()).hasSize(2);
         assertThat(count()).isZero();
@@ -238,7 +224,7 @@ class OAuthUnlinkServiceIntegrationTest {
             var oldWorker = executor.submit(service::processDue);
             try {
                 await(oldEntered);
-                current.updateAndGet(value -> value.plus(Duration.ofMinutes(5)));
+                clock.advance(Duration.ofMinutes(5));
                 var newWorker = executor.submit(restartedService()::processDue);
                 await(newEntered);
                 LocalDateTime newLease = nextAttemptAt();
@@ -271,7 +257,7 @@ class OAuthUnlinkServiceIntegrationTest {
         AtomicReference<LocalDateTime> secondLease = new AtomicReference<>();
         doAnswer(invocation -> {
             if ("subject-1".equals(invocation.getArgument(1))) {
-                current.updateAndGet(value -> value.plus(Duration.ofMinutes(6)));
+                clock.advance(Duration.ofMinutes(6));
             } else {
                 secondLease.set(nextAttemptAt());
             }
