@@ -106,6 +106,14 @@ jobs:
             backend-gradle-tasks-v1-${{ runner.os }}-${{ runner.arch }}-java21-${{ hashFiles('backend/**/*.gradle*', 'backend/**/gradle-wrapper.properties', 'backend/**/gradle.properties', 'backend/gradle/**/*.toml', '.github/gradle/backend-ci.init.gradle') }}-
             backend-gradle-tasks-v1-${{ runner.os }}-${{ runner.arch }}-java21-
 
+      - name: Validate deployment scripts
+        if: steps.changes.outputs.backend == 'true'
+        run: |
+          for script in deploy/scripts/*.sh deploy/tests/validate-test.sh; do
+            bash -n "$script" || exit 1
+          done
+          bash deploy/tests/validate-test.sh
+
       - name: Build
         if: steps.changes.outputs.backend == 'true'
         env:

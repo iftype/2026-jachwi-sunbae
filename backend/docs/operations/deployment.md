@@ -107,7 +107,7 @@ Thread Dump 스크립트와 logrotate 설정도 `scripts/` 아래에 두어 기�
 | `BeforeInstall`    | 배포 디렉터리를 비운다                                                                                        |
 | `AfterInstall`     | 실행 사용자·그룹을 확인하고 Vault 설정·Firebase 인증 파일을 준비한 뒤 JVM 진단 도구와 systemd 유닛을 설치한다 |
 | `ApplicationStart` | `systemctl restart`로 새 애플리케이션을 실행한다                                                              |
-| `ValidateService`  | 서비스 실행, `health=UP`, 실행 SHA와 배포 SHA 일치를 확인한다                                                 |
+| `ValidateService`  | 서비스 실행, 단일 JSON의 최상위 `health=UP`, 정확한 `build.commit`과 배포 SHA 일치를 확인한다                 |
 
 과거 서비스 중지가 누락되어 `start`가 옛 프로세스를 유지하고, 그 health 응답으로 배포가 성공 처리된 경험이 있다. 이를 방지하려고 **명시적 restart와 SHA 비교**를 함께 사용한다.
 
