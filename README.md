@@ -66,27 +66,27 @@
 
 <table>
   <tr>
-    <td align="center"><a href="https://github.com/softmoca"><img src="https://avatars.githubusercontent.com/u/105472863?v=4" width="120" alt="모카" /></a></td>
     <td align="center"><a href="https://github.com/iftype"><img src="https://avatars.githubusercontent.com/u/107661542?v=4" width="120" alt="콘티" /></a></td>
+    <td align="center"><a href="https://github.com/softmoca"><img src="https://avatars.githubusercontent.com/u/105472863?v=4" width="120" alt="모카" /></a></td>
     <td align="center"><a href="https://github.com/quddaz"><img src="https://avatars.githubusercontent.com/u/127312774?v=4" width="120" alt="쿠다" /></a></td>
     <td align="center"><a href="https://github.com/jeonwonjun"><img src="https://avatars.githubusercontent.com/u/84172525?v=4" width="120" alt="워넬" /></a></td>
   </tr>
   <tr>
-    <td align="center"><b>모카</b></td>
     <td align="center"><b>콘티</b></td>
+    <td align="center"><b>모카</b></td>
     <td align="center"><b>쿠다</b></td>
     <td align="center"><b>워넬</b></td>
   </tr>
   <tr>
-    <td align="center"><a href="https://github.com/softmoca">@softmoca</a></td>
     <td align="center"><a href="https://github.com/iftype">@iftype</a></td>
+    <td align="center"><a href="https://github.com/softmoca">@softmoca</a></td>
     <td align="center"><a href="https://github.com/quddaz">@quddaz</a></td>
     <td align="center"><a href="https://github.com/jeonwonjun">@jeonwonjun</a></td>
   </tr>
   <tr>
-    <td align="center">Backend · 팀장</td>
-    <td align="center">Backend</td>
-    <td align="center">Backend</td>
     <td align="center">Frontend</td>
+    <td align="center">Backend</td>
+    <td align="center">Backend</td>
+    <td align="center">Backend</td>
   </tr>
 </table>
