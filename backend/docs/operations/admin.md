@@ -1,10 +1,12 @@
 # 읽기 전용 운영 관리자
 
+운영 배포는 prod 하나다. 아래 dev 조회 항목은 과거 로그 호환용으로 보존하며 새 dev 환경을 배포하지 않는다. 비밀값은 `/etc/jachwi-sunbae/app.env`에서 관리한다. 새 계정의 CloudWatch 수집·조회 권한은 별도로 준비한다.
+
 `/admin`에서 접속 코드를 입력하면 운영 통계, 최근 가입 회원, CloudWatch API 오류·요청 상세와 PostHog 프론트엔드 오류를 조회한다. 일반 회원 로그인과 별개이며, 관리자 화면 진입으로 익명 회원을 만들지 않는다.
 
 ## 접속 방식
 
-- 기존 Vault `app_env`의 `ADMIN_ACCESS_CODES`에 코드 10개를 쉼표로 구분해 설정한다. 코드의 길이·개수·중복을 별도로 검증하지 않으며 빈 설정은 접속을 허용하지 않는다.
+- `/etc/jachwi-sunbae/app.env`의 `ADMIN_ACCESS_CODES`에 코드 10개를 쉼표로 구분해 설정한다. 코드의 길이·개수·중복을 별도로 검증하지 않으며 빈 설정은 접속을 허용하지 않는다.
 - 프론트는 입력 코드를 탭 메모리에만 보관하고 각 관리자 조회 요청에 `Authorization: Admin <접속 코드>`로 전달한다. 서버는 코드 목록에 포함되는지만 확인하며 잘못된 요청은 401을 반환한다.
 - 접속 시 운영 통계를 함께 조회하고, 회원 목록은 최근 가입한 20명만 표시한다. 로그아웃은 메모리의 코드를 지우며 새로고침하면 다시 입력한다.
 - 서버 세션·쿠키·CSRF·접속 횟수 제한·만료 정책·관리자 전용 캐시 정책은 없다. 기존 회원 JWT와 서비스 공통 CORS는 그대로 사용한다. 프론트 Origin은 기존 `CORS_ALLOWED_ORIGINS` 설정과 맞춘다.
@@ -38,7 +40,7 @@
 
 백엔드는 `./gradlew test`와 `./gradlew testAll`, 프론트는 `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm run build`를 실행한다. JDBC 테스트에는 Docker의 MySQL이 필요하다. 루트에서 `npm run format:docs`와 `npm run format:docs:check`를 실행한다.
 
-실제 dev에서는 담당자가 기존 Vault 설정으로 코드를 주입한 뒤 접속·조회·로그아웃과 DB 통계 대조, 관리자 로그·PostHog 제외, 일반 API의 요청 ID 교차 추적을 확인한다. 이 변경은 운영 리소스·Vault 값·배포 파이프라인을 수정하지 않는다.
+운영에서는 담당자가 환경변수 파일로 코드를 주입한 뒤 접속·조회·로그아웃과 DB 통계 대조, 관리자 로그·PostHog 제외, 일반 API의 요청 ID 교차 추적을 확인한다. 이 변경은 운영 리소스·비밀값·배포 파이프라인을 수정하지 않는다.
 
 ## CloudWatch Logs Insights 조회 구조
 
@@ -156,7 +158,7 @@ API 계약은 `AdminPostHogController`의 Swagger와 [PostHog SQL](https://posth
 
 ### 조회용 API 키 설정
 
-- 기존 Vault `app_env` 등 서버 환경 주입 경로로 `POSTHOG_PERSONAL_API_KEY`를 설정한다. 기존 `ADMIN_ACCESS_CODES`도 계속 필요하다. 배포 파이프라인을 수정하지 않는다.
+- `/etc/jachwi-sunbae/app.env`로 `POSTHOG_PERSONAL_API_KEY`를 설정한다. 기존 `ADMIN_ACCESS_CODES`도 계속 필요하다. 배포 파이프라인을 수정하지 않는다.
 - 담당자가 PostHog의 개인 API 키 설정에서 프로젝트 `579863`에 대한 **Query 읽기** 권한을 가진 키를 발급한다. 권한 UI와 계정 접근 범위는 [개인 API 키 문서](https://posthog.com/docs/api/personal-api-keys)를 따른다.
 - 기존 브라우저 수집용 프로젝트 토큰은 이벤트 전송용이며 이 조회 키를 대체하지 않는다. 조회용 키는 프론트 환경변수·공개 설정·Git·응답·로그에 넣지 않는다. API 호스트는 수집 호스트 `us.i.posthog.com`과 다른 `us.posthog.com`이다.
 - 키가 비어 있으면 `503 ADMIN_POSTHOG_NOT_CONFIGURED`를 반환한다. 외부 호출 없이 빈 성공 응답으로 숨기지 않는다.

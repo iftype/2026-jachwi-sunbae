@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_DIR=/opt/jachwi-sunbae
+APP_DIR=/opt/jachwi-sunbae/current
 ENV_FILE=/etc/jachwi-sunbae/app.env
 RUN_USER=jachwi
 

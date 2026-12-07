@@ -33,7 +33,7 @@ npm run format:docs:check
 [markdown-format.yml](../../.github/workflows/markdown-format.yml)의 워크플로 이름은 `Markdown CI`, 검사 이름은 `Check Markdown`이다.
 Backend CI, Frontend CI와 별도로 루트 의존성을 설치하고 `npm run format:docs:check`를 실행한다.
 
-- `main`, `develop` 대상 PR과 두 브랜치의 push에서 실행한다.
+- `main` 대상 PR에서 실행하고, main push는 Release가 같은 검사를 재사용한다.
 - 수동 실행을 지원한다.
 - 변경 경로 필터가 없으므로 Java나 프론트엔드 코드만 수정한 PR에서도 관리 대상 Markdown 전체를 검사한다.
 - CI는 문서를 자동 수정하거나 커밋하지 않는다.

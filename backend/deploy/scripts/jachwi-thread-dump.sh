@@ -4,10 +4,10 @@ umask 077
 
 # 실행 중인 Spring Boot JVM에 SIGQUIT을 보내 Thread Dump를 남기고, 이번 실행으로 생긴
 # 덤프만 journal에서 꺼내 thread-dumps.log 에 덧붙인다. JVM은 SIGQUIT을 받아도 종료하지 않는다.
-# CodeDeploy AfterInstall 이 /usr/local/sbin/jachwi-thread-dump 로 설치한다.
+# deploy/bootstrap.sh 이 /usr/local/sbin/jachwi-thread-dump 로 설치한다.
 
 SERVICE="${SERVICE:-jachwi-sunbae.service}"
-APP_JAR="${APP_JAR:-/opt/jachwi-sunbae/app.jar}"
+APP_JAR="${APP_JAR:-/opt/jachwi-sunbae/current/app.jar}"
 DIAG_DIR="${DIAG_DIR:-/var/log/jachwi-diagnostics}"
 OUTPUT_FILE="${OUTPUT_FILE:-${DIAG_DIR}/thread-dumps.log}"
 LOCK_FILE="${LOCK_FILE:-/run/jachwi-thread-dump.lock}"

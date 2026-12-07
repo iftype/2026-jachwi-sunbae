@@ -40,8 +40,8 @@ class PromotionCollectionSchedulerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"local, false", "dev, true", "prod, true"})
-    @DisplayName("dev와 prod에서만 행사상품 자동 수집을 활성화한다")
+    @CsvSource({"local, false", "dev, false", "prod, true"})
+    @DisplayName("운영에서만 행사상품 자동 수집을 활성화한다")
     void enablesCollectionByProfile(final String profile, final boolean enabled) {
         runner.withInitializer(context -> {
             context.getEnvironment().getPropertySources().remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);

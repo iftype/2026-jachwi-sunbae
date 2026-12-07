@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# publish.sh가 올릴 때 넣는 Cache-Control과 verify-deployment.sh가 배포 뒤 확인하는 값이 같은 곳에서 나오게 한다.
-# 이 파일은 source로만 쓴다. 값을 바꾸면 업로드와 검증이 함께 바뀐다.
+# Nginx 응답을 verify-deployment.sh로 검증할 때 쓰는 캐시 정책이다.
+# deploy/nginx/jachwi-sunbae.conf와 함께 갱신한다.
 
 # 해시가 붙은 JS, CSS, 이미지, 경계 데이터. URL이 내용마다 달라 1년 동안 다시 검증하지 않는다.
 CACHE_CONTROL_IMMUTABLE='public,max-age=31536000,immutable'

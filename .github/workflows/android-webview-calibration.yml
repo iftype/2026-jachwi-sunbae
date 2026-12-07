@@ -9,15 +9,15 @@ name: Android WebView Calibration
 # variable POSTHOG_PROJECT_ID 가 있으면 운영 실사용 값을 더한다. secret 은 이 저장소의 schedule 과 workflow_dispatch 에서만 꺼내고,
 # 없으면 지금처럼 목으로만 돈다. 결과 폴더와 이력은 올리기 전에 scrub-secrets.sh 로 secret 값이 없는지 확인한다.
 # 자세한 흐름: frontend/docs/android-webview-calibration.md
-# - 주 1회와 수동 실행(workflow_dispatch, 기본 브랜치 develop에 이 파일이 있어야 보인다). 에뮬레이터를 띄워 오래 걸려 PR마다는 돌리지 않는다.
+# - 주 1회와 수동 실행(workflow_dispatch, 기본 브랜치 main에 이 파일이 있어야 보인다). 에뮬레이터를 띄워 오래 걸려 PR마다는 돌리지 않는다.
 # - 이력: 주 1회 실행만 운영 이력(calibration-history 브랜치)에 쓴다. 수동 실행은 기본이 시험 이력(calibration-history-test)이고,
-#   develop에서 history=prod 를 고를 때만 운영 이력에 쓴다. 시험 실행이 운영 이력에 섞이지 않게 하려는 것이다.
+#   main에서 history=prod 를 고를 때만 운영 이력에 쓴다. 시험 실행이 운영 이력에 섞이지 않게 하려는 것이다.
 # - 결과: 실행 요약(표)과 아티팩트 android-webview-calibration. 판정이 아니라 참고 값이라 실패로 막지 않는다.
 on:
   workflow_dispatch:
     inputs:
       history:
-        description: '이력 채널. prod 는 develop 에서만 쓸 수 있다'
+        description: '이력 채널. prod 는 main 에서만 쓸 수 있다'
         type: choice
         options: [test, prod]
         default: test
@@ -27,7 +27,7 @@ on:
         options: [auto, always, never]
         default: auto
   schedule:
-    # 매주 월요일 0:00 KST(UTC 일요일 15:00). schedule은 기본 브랜치(develop)의 이 파일로 돌아 develop을 잰다.
+    # 매주 월요일 0:00 KST(UTC 일요일 15:00). schedule은 기본 브랜치(main)의 이 파일로 돌아 main을 잰다.
     - cron: '0 15 * * 0'
 
 permissions:
@@ -51,7 +51,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+          ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
           # 이력 push 는 아래에서 토큰을 직접 준다.
           persist-credentials: false
 
@@ -62,17 +62,19 @@ jobs:
           REQUESTED: ${{ inputs.history }}
           REF: ${{ github.ref }}
         run: |
-          channel=test
+          channel='test'
           if [[ "${EVENT}" == schedule ]]; then channel=prod; fi
           if [[ "${EVENT}" == workflow_dispatch && "${REQUESTED}" == prod ]]; then
-            [[ "${REF}" == refs/heads/develop ]] || { echo "::error::운영 이력(prod)은 develop 에서만 쓴다: ${REF}"; exit 1; }
+            [[ "${REF}" == refs/heads/main ]] || { echo "::error::운영 이력(prod)은 main 에서만 쓴다: ${REF}"; exit 1; }
             channel=prod
           fi
           branch=calibration-history
           [[ "${channel}" == prod ]] || branch=calibration-history-test
-          echo "channel=${channel}" >> "${GITHUB_OUTPUT}"
-          echo "branch=${branch}" >> "${GITHUB_OUTPUT}"
-          echo "commit=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+          {
+            echo "channel=${channel}"
+            echo "branch=${branch}"
+            echo "commit=$(git rev-parse HEAD)"
+          } >> "${GITHUB_OUTPUT}"
           echo "이력 채널: ${channel} (${branch}), 커밋 $(git rev-parse --short HEAD)"
 
       # 판정이 측정 중에 이력과 견주므로 에뮬레이터를 띄우기 전에 이력 브랜치를 받는다. 조건 지문(env.json)도 미리 쓴다.
@@ -154,7 +156,8 @@ jobs:
         run: |
           S=.claude/skills/verify-jachwi/scripts
           OUT="${RUNNER_TEMP}/calibration"
-          export CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable)"
+          export CHROME_PATH
           # desktop: PR 판정과 같은 조건(--screen home, 주소 /). mobile: 휴대폰 폭 홈은 기본이 지도 보기라
           # 에뮬레이터 두 경로와 같이 목록 보기(/?view=list)로 열어 같은 순간(article img)을 잰다.
           for viewport in desktop mobile; do
