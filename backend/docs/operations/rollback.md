@@ -4,7 +4,7 @@
 
 ## 애플리케이션 롤백
 
-`ValidateService`가 실패하면 배포가 중단된다. `/actuator/health`가 최대 4분 안에 `UP`이 되지 않거나, 서비스가 죽거나, `/actuator/info`의 `build.commit`이 이번 배포 SHA와 다르면 실패로 처리하고 최근 로그를 남긴다. 따라서 기동하지 못한 리비전과 옛 프로세스가 응답한 배포를 성공으로 기록하지 않는다.
+`ValidateService`가 실패하면 배포가 중단된다. 기본 48회·5초 간격의 재시도 중 `/actuator/health`가 `UP`으로 확인되지 않거나, 서비스가 죽거나, `/actuator/info`의 `build.commit`이 이번 배포 SHA와 다르면 실패로 처리하고 최근 로그를 남긴다. HTTP 요청 시간도 포함되므로 간격의 합을 전체 제한 시간으로 보지 않는다. CodeDeploy 훅의 최종 제한은 현재 300초다. 따라서 기동하지 못한 리비전과 옛 프로세스가 응답한 배포를 성공으로 기록하지 않는다.
 
 ### 자동 롤백은 CodePipeline이 한다
 
