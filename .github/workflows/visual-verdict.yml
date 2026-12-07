@@ -2,7 +2,7 @@ name: Visual Verdict
 
 # 실행되는 프론트 코드가 바뀐 PR의 화면 전후 판정을 CI가 직접 잰다. 사람이나 PR 작성자가 본문에 판정을 쓰지 않는다.
 # - 범위: frontend/scripts/visual-scope.mjs 한 곳이 정한다. 범위 밖 PR은 판정 없이 바로 통과한다.
-# - 판정: develop과의 머지 기준 커밋(전)과 그 실행의 head 커밋(후)을 운영 빌드해, MSW 목(응답 300ms 고정)과 지도 SDK 목으로
+# - 판정: main과의 머지 기준 커밋(전)과 그 실행의 head 커밋(후)을 운영 빌드해, MSW 목(응답 300ms 고정)과 지도 SDK 목으로
 #   영향 화면 중 가장 중요한 하나의 사용자 기준 순간을 번갈아 잰다. 숫자는 .claude/skills/verify-jachwi/scripts 가 낸다(LLM 없음).
 # - 결과: verdict.md와 같은 시각 전후 스크린샷은 아티팩트로, 요약은 PR 댓글 하나로 올리고 커밋마다 고친다.
 #   포크 PR은 토큰이 읽기 전용이라 댓글 대신 실행 요약(GITHUB_STEP_SUMMARY)에만 쓴다. 댓글 실패로 잡이 실패하지 않는다.
@@ -10,7 +10,7 @@ name: Visual Verdict
 # - 경계: 차이가 문턱의 70%~130% 안이면 전후 번갈아 5회 더 재서 합친 값으로 판정하고 댓글에 "경계라 N회 더 잼"과 처음 값을 남긴다.
 #   경계일 때만 더 재므로 평소 시간은 그대로이고, 더 재도 약 45초가 늘 뿐이다(한 번 여는 데 약 4.3초).
 # - 화면 전부는 주 1회와 수동 실행(visual-verdict-full.yml)만 잰다. PR마다는 5분 안에 끝나야 한다.
-# - `Check visual verdict`는 develop 필수 검사다. 백엔드만, 문서만 바뀐 PR에도 결과가 남아야 하니 paths 필터를 두지 않는다.
+# - `Check visual verdict`는 main 필수 검사다. 백엔드만, 문서만 바뀐 PR에도 결과가 남아야 하니 paths 필터를 두지 않는다.
 #   범위 밖이면 잡 안에서 visual-scope 가 정하고 측정 없이 성공한다. 잡 이름을 바꾸면 필수 검사가 영원히 기다린다.
 #   (frontend/test/scripts/visual-scope.test.ts 가 이 두 가지를 검사한다)
 on:
@@ -18,7 +18,6 @@ on:
     types: [opened, synchronize, reopened]
     branches:
       - main
-      - develop
       # 여러 PR을 모으는 통합 브랜치(예: chore/verification-integration)로 가는 PR도 판정한다. 머지 기준 커밋이 전이다.
       - '**-integration'
 
@@ -35,7 +34,7 @@ jobs:
   verdict:
     name: Check visual verdict
     runs-on: ubuntu-latest
-    # 판정이 필요한 PR도 5분 안에 끝낸다(빌드 병렬, develop 빌드 캐시, 화면 하나).
+    # 판정이 필요한 PR도 5분 안에 끝낸다(빌드 병렬, main 빌드 캐시, 화면 하나).
     timeout-minutes: 5
 
     steps:
@@ -83,7 +82,7 @@ jobs:
           mode: pr
           title: ${{ github.event.pull_request.title }}
           runs: '5'
-          # 문턱 = max(흩어짐, 0.1초). develop 대 develop을 CI에서 5번 돌렸을 때(데우기 1회 뒤 5회씩) 중앙값 차이는 0.03초 안, 흩어짐은 0.07초 안이었다.
+          # 문턱 = max(흩어짐, 0.1초). 기존 develop 대 develop을 CI에서 5번 돌렸을 때(데우기 1회 뒤 5회씩) 중앙값 차이는 0.03초 안, 흩어짐은 0.07초 안이었다.
           spread-factor: '1'
           min-diff: '100'
           out: ${{ runner.temp }}/visual-verdict
@@ -114,10 +113,10 @@ jobs:
           if [[ ! -f "${COMMENT}" ]]; then
             mkdir -p "$(dirname "${COMMENT}")"
             if [[ "${RUNS}" == 'true' ]]; then
-              printf '<!-- visual-verdict -->\n## 화면 판정 (CI 자동)\n\n- 결과: 재지 못했다(`%s`). [실행 기록](%s/%s/actions/runs/%s)을 본다.\n' \
+              printf '<!-- visual-verdict -->\n## 화면 판정 (CI 자동)\n\n- 결과: 재지 못했다(%s). [실행 기록](%s/%s/actions/runs/%s)을 본다.\n' \
                 "${AFTER_SHA:0:8}" "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID}" > "${COMMENT}"
             else
-              printf '<!-- visual-verdict -->\n## 화면 판정 (CI 자동)\n\n- 결과: 화면 판정 대상 아님(`%s`, %s)\n' \
+              printf '<!-- visual-verdict -->\n## 화면 판정 (CI 자동)\n\n- 결과: 화면 판정 대상 아님(%s, %s)\n' \
                 "${AFTER_SHA:0:8}" "$(jq -r '.why' "${RUNNER_TEMP}/scope.json" 2>/dev/null || echo '범위 밖')" > "${COMMENT}"
             fi
           fi

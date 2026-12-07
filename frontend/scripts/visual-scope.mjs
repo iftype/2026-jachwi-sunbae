@@ -1,8 +1,8 @@
 // 화면 판정 범위 규칙의 유일한 출처다. 바뀐 파일로 화면 판정(verify-jachwi 스킬)이 필요한지와, 전후 판정할 화면(라우트)을 고른다.
 // 스킬과 CI(.github/workflows/visual-verdict.yml)가 모두 이 스크립트를 부른다. 규칙을 다른 곳에 옮겨 적지 않는다.
 // 사용법(frontend 폴더에서):
-//   npm run verify:pr [-- --base upstream/develop]   PR 올리기 전에: 판정이 필요한지와 볼 화면을 낸다(판정은 CI가 잰다)
-//   node scripts/visual-scope.mjs [--base origin/develop] [--json]        기준 ref 이후 바뀐 파일로 판정
+//   npm run verify:pr [-- --base upstream/main]   PR 올리기 전에: 판정이 필요한지와 볼 화면을 낸다(판정은 CI가 잰다)
+//   node scripts/visual-scope.mjs [--base origin/main] [--json]        기준 ref 이후 바뀐 파일로 판정
 //   git diff --name-only A...B | node scripts/visual-scope.mjs --files-from - --json   바뀐 파일 목록을 받아 판정(CI가 쓴다)
 // - 대상: frontend/src 아래 실행 코드, 스타일, 에셋, 라우트와 번들, 로딩에 닿는 설정(webpack, package.json 의존성, index.html, public).
 // - 제외: 테스트, 스토리, 타입 선언, MSW 목, 문서, CI, 스크립트만 바뀐 경우.
@@ -287,7 +287,7 @@ const readArg = (args, name) => {
 const main = async () => {
   const args = process.argv.slice(2);
   const filesFrom = readArg(args, '--files-from');
-  const base = readArg(args, '--base') ?? process.env.VERIFY_BASE ?? 'origin/develop';
+  const base = readArg(args, '--base') ?? process.env.VERIFY_BASE ?? 'origin/main';
   let changed;
   let packageDependenciesChanged = true;
   if (filesFrom) {

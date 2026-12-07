@@ -1,12 +1,12 @@
 // 기준 브랜치 이후 바뀐 로직 파일에만 뮤테이션 테스트를 돌린다.
-// 사용법: node scripts/mutation-changed.mjs [기준 ref] [--list]   (기본값 origin/develop)
+// 사용법: node scripts/mutation-changed.mjs [기준 ref] [--list]   (기본값 origin/main)
 // --list는 Stryker를 실행하지 않고 대상 파일만 한 줄씩 출력한다. 대상이 없으면 아무것도 출력하지 않는다.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 import config from '../stryker.config.mjs';
 
-const base = process.argv[2] ?? process.env.MUTATION_BASE ?? 'origin/develop';
+const base = process.argv[2] ?? process.env.MUTATION_BASE ?? 'origin/main';
 const extraArgs = process.argv.slice(3);
 const listOnly = extraArgs.includes('--list');
 const strykerArgs = extraArgs.filter((arg) => arg !== '--list');

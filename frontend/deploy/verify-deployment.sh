@@ -5,7 +5,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=cache-headers.sh
 source "${SCRIPT_DIR}/cache-headers.sh"
 
-# CloudFront 전파가 늦을 수 있어 헤더가 다르면 기존 curl 재시도와 같은 횟수와 간격으로 다시 받는다.
+# 배포 전환 중 일시적으로 헤더가 다르면 기존 curl 재시도와 같은 횟수와 간격으로 다시 받는다.
 HEADER_RETRIES="${VERIFY_HEADER_RETRIES:-12}"
 HEADER_RETRY_DELAY="${VERIFY_HEADER_RETRY_DELAY:-5}"
 # 경계 파일의 brotli 응답 확인은 기본으로 끈다. 경계 brotli 업로드가 배포된 뒤 VERIFY_BOUNDARY_BROTLI=1로 켠다.
@@ -62,8 +62,8 @@ if [[ -n "${EXPECTED_VERSION}" ]]; then
         --max-time 10 \
         -H 'Cache-Control: no-cache' \
         "${VERSION_URL}")"
-    EXPECTED_VERSION_JSON="{\"version\":\"${EXPECTED_VERSION}\"}"
-    if [[ "${DEPLOYED_VERSION}" != "${EXPECTED_VERSION_JSON}" ]]; then
+    if ! jq -se --arg expected "${EXPECTED_VERSION}" \
+        'length == 1 and .[0].version == $expected' <<< "${DEPLOYED_VERSION}" >/dev/null; then
         echo "배포된 버전이 이번 빌드와 다르다: expected=${EXPECTED_VERSION}, actual=${DEPLOYED_VERSION}" >&2
         exit 1
     fi

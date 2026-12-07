@@ -15,15 +15,11 @@ Group=jachwi
 EnvironmentFile=/etc/jachwi-sunbae/app.env
 Environment="GOOGLE_APPLICATION_CREDENTIALS=/etc/jachwi-sunbae/firebase/service-account.json"
 
-# 애플리케이션이 80 을 듣는다. 비루트 계정이 1024 미만 포트에 바인딩하려면 이 권한이 필요하다.
-AmbientCapabilities=CAP_NET_BIND_SERVICE
-CapabilityBoundingSet=CAP_NET_BIND_SERVICE
-
-# GC·safepoint 로그는 dev·prod 공통이다. JVM 이 5MB 마다 순환하며 파일 3개를 유지한다.
-ExecStart=/usr/bin/java -XX:MaxRAMPercentage=50.0 -Xlog:gc*,safepoint:file=/var/log/jachwi-sunbae/gc.log:time,uptime,level,tags:filecount=3,filesize=5M -jar /opt/jachwi-sunbae/app.jar
+# JVM이 5MB마다 GC·safepoint 로그를 순환하며 파일 3개를 유지한다.
+ExecStart=/usr/bin/java -XX:MaxRAMPercentage=50.0 -Xlog:gc*,safepoint:file=/var/log/jachwi-sunbae/gc.log:time,uptime,level,tags:filecount=3,filesize=5M -jar /opt/jachwi-sunbae/current/app.jar --spring.profiles.active=prod --server.address=127.0.0.1 --server.port=8080
 # 종료 이벤트 기록 실패가 애플리케이션의 종료 결과를 바꾸지 않도록 실패를 무시한다.
-ExecStopPost=-/opt/jachwi-sunbae/scripts/log_service_exit.sh
-WorkingDirectory=/opt/jachwi-sunbae
+ExecStopPost=-/opt/jachwi-sunbae/bin/log_service_exit.sh
+WorkingDirectory=/opt/jachwi-sunbae/current
 
 # Spring Boot는 SIGTERM 종료 시 143을 반환한다. 실패로 보지 않는다.
 SuccessExitStatus=143

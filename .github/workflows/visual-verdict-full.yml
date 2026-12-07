@@ -1,13 +1,13 @@
 name: Visual Verdict Full
 
 # PR마다 도는 Visual Verdict는 5분 안에 끝내려고 영향 화면 중 가장 중요한 하나만 잰다. 화면 전부는 여기서만 잰다.
-# - 주 1회: develop 대 develop으로 순간이 정해진 주요 화면 전부를 재서 공유 러너의 흩어짐을 본다. 같은 코드라 "같음"이어야 한다.
-# - 수동: workflow_dispatch(기본 브랜치에 이 파일이 있어야 보인다). 같은 develop 대 develop이다.
+# - 주 1회: main 대 main으로 순간이 정해진 주요 화면 전부를 재서 공유 러너의 흩어짐을 본다. 같은 코드라 "같음"이어야 한다.
+# - 수동: workflow_dispatch(기본 브랜치에 이 파일이 있어야 보인다). 같은 main 대 main이다.
 # PR 이벤트로는 돌지 않는다. PR 체크는 Visual Verdict의 `Check visual verdict` 하나다.
 on:
   workflow_dispatch:
   schedule:
-    # 매주 월요일 10:00 KST. schedule은 기본 브랜치(main)의 이 파일로 실행되므로 develop을 직접 체크아웃한다.
+    # 매주 월요일 10:00 KST. schedule은 기본 브랜치(main)의 이 파일로 실행되므로 main을 직접 체크아웃한다.
     - cron: '0 1 * * 1'
 
 permissions:
@@ -27,10 +27,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: develop
+          ref: main
           fetch-depth: 0
 
-      # develop 대 develop: 같은 커밋을 두 번 빌드해 잰다.
+      # main 대 main: 같은 커밋을 두 번 빌드해 잰다.
       - name: Find commits
         id: commits
         run: |
@@ -42,7 +42,7 @@ jobs:
 
       - name: Decide scope
         run: |
-          echo '{"runs":true,"scope":"all","why":"develop 대 develop 흩어짐 확인","routes":[]}' > "${RUNNER_TEMP}/scope.json"
+          echo '{"runs":true,"scope":"all","why":"main 대 main 흩어짐 확인","routes":[]}' > "${RUNNER_TEMP}/scope.json"
 
       - name: Measure before and after
         uses: ./.github/actions/visual-verdict

@@ -2,65 +2,66 @@ name: Release
 
 on:
   push:
-    branches:
-      - main
-  workflow_dispatch:
+    branches: [main]
 
 permissions:
-  contents: write
+  contents: read
 
+# 실행 중인 SSM 배포를 새 push로 취소하지 않는다. EC2에서도 flock으로 직렬화한다.
 concurrency:
   group: release-main
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Publish release
+  backend:
+    uses: ./.github/workflows/backend-ci.yml
+  frontend:
+    uses: ./.github/workflows/frontend-ci.yml
+    with:
+      production: true
+  markdown:
+    uses: ./.github/workflows/markdown-format.yml
+  deploy:
+    name: Deploy production
+    needs: [backend, frontend, markdown]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
+      EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID || 'i-00df53f6351bef06b' }}
+      S3_BUCKET: ${{ vars.S3_BUCKET || 'jachwi-sunbae-prod-370478231524' }}
+      SOURCE_COMMIT_ID: ${{ github.sha }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+      - name: Validate deployment target
+        env:
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+        run: |
+          [[ -n "$AWS_ROLE_ARN" ]]
+          [[ "$AWS_REGION" == ap-northeast-2 ]]
+          [[ "$EC2_INSTANCE_ID" == i-00df53f6351bef06b ]]
+          [[ "$S3_BUCKET" == jachwi-sunbae-prod-370478231524 ]]
+      - uses: actions/download-artifact@v4
         with:
-          fetch-depth: 0
-
-      - name: Validate release metadata
-        id: metadata
-        env:
-          NOTES_FILE: ${{ runner.temp }}/release-notes.md
+          name: backend
+          path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend
+          path: artifacts
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: "370478231524"
+          role-session-name: github-deploy-${{ github.run_id }}
+      - name: Upload release artifacts
         run: |
-          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
-            echo "릴리스는 main 브랜치에서만 실행할 수 있다: ${GITHUB_REF}" >&2
-            exit 1
-          fi
-          VERSION="$(tr -d '[:space:]' < VERSION)"
-          python3 .github/scripts/check_versions.py
-          python3 .github/scripts/check_changelog.py "${VERSION}" > "${NOTES_FILE}"
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
-
-      - name: Create Git tag and GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.metadata.outputs.version }}
-          NOTES_FILE: ${{ runner.temp }}/release-notes.md
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          TAG="v${VERSION}"
-          if git rev-parse "${TAG}^{commit}" >/dev/null 2>&1; then
-            TAG_SHA="$(git rev-list -n 1 "${TAG}")"
-            if [[ "${TAG_SHA}" != "${GITHUB_SHA}" ]]; then
-              echo "${TAG} 태그가 다른 커밋을 가리킨다: ${TAG_SHA}" >&2
-              exit 1
-            fi
-          else
-            git tag -a "${TAG}" "${GITHUB_SHA}" -m "Release ${TAG}"
-            git push origin "${TAG}"
-          fi
-
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "GitHub Release가 이미 존재한다: ${TAG}"
-          else
-            gh release create "${TAG}" \
-              --title "${TAG}" \
-              --notes-file "${NOTES_FILE}"
-          fi
+          aws s3 cp artifacts/backend.jar "s3://${S3_BUCKET}/deploy/${SOURCE_COMMIT_ID}/backend.jar" --only-show-errors
+          aws s3 cp artifacts/frontend.tar.gz "s3://${S3_BUCKET}/deploy/${SOURCE_COMMIT_ID}/frontend.tar.gz" --only-show-errors
+      - name: Deploy through SSM and wait for the result
+        run: bash deploy/ssm-deploy.sh "$SOURCE_COMMIT_ID"

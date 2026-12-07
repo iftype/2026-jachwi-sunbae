@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# JVM 진단 도구(Thread Dump 스크립트·logrotate·AfterInstall 설치·systemd 유닛)를 검증한다.
+# JVM 진단 도구(Thread Dump 스크립트·logrotate·systemd 유닛)를 검증한다.
 # /opt, /etc, /usr/local/sbin 에 파일을 만들므로 버려도 되는 Amazon Linux 2023 컨테이너에서만 실행한다.
 #
 #   docker run --rm -v "$PWD/backend/deploy:/deploy:ro" -e JACHWI_DIAGNOSTICS_TEST=container \
@@ -101,7 +101,7 @@ setup() {
     mkdir -p "${MOCK_DIR}/proc/4242" "${MOCK_DIR}/jdk/bin" "${MOCK_DIR}/tmp"
     touch "${MOCK_DIR}/jdk/bin/java"
     ln -s "${MOCK_DIR}/jdk/bin/java" "${MOCK_DIR}/proc/4242/exe"
-    printf '/usr/bin/java\0-XX:MaxRAMPercentage=50.0\0-jar\0/opt/jachwi-sunbae/app.jar\0' > "${MOCK_DIR}/proc/4242/cmdline"
+    printf '/usr/bin/java\0-XX:MaxRAMPercentage=50.0\0-jar\0/opt/jachwi-sunbae/current/app.jar\0' > "${MOCK_DIR}/proc/4242/cmdline"
     printf 'Name:\tjava\nSigCgt:\t2000000101005ccd\n' > "${MOCK_DIR}/proc/4242/status"
     echo active > "${MOCK_DIR}/active"
     echo 4242 > "${MOCK_DIR}/mainpid"
@@ -320,56 +320,9 @@ rm -rf /var/log/jachwi-diagnostics
 logrotate -s "${T}/logrotate.status" "${T}/logrotate.conf" 2> "${T}/missing.err"
 check "logrotate: 파일 없어도 성공 (missingok)" [ $? -eq 0 ]
 
-# --- AfterInstall 설치와 재배포 ------------------------------------------------------------
-# Vault 스크립트와 systemctl 은 모의로 바꾸고 나머지 AfterInstall 은 그대로 실행한다.
-deploy_bundle() {
-    rm -rf /opt/jachwi-sunbae
-    mkdir -p /opt/jachwi-sunbae
-    cp -R "${DEPLOY_DIR}/scripts" "${DEPLOY_DIR}/jachwi-sunbae.service" "${DEPLOY_DIR}/appspec.yml" /opt/jachwi-sunbae/
-    echo jar > /opt/jachwi-sunbae/app.jar
-    printf '#!/usr/bin/env bash\necho prepare_vault 모의\n' > /opt/jachwi-sunbae/scripts/prepare_vault.sh
-    printf '#!/usr/bin/env bash\nmkdir -p /etc/jachwi-sunbae\necho X=1 > /etc/jachwi-sunbae/app.env\n' > /opt/jachwi-sunbae/scripts/fetch_env.sh
-}
-mkdir -p "${T}/deploy-bin"
-printf '#!/usr/bin/env bash\necho "$*" >> %s/deploy-systemctl.calls\n' "${T}" > "${T}/deploy-bin/systemctl"
-chmod 0755 "${T}/deploy-bin/systemctl"
-id jachwi &>/dev/null || useradd --system --no-create-home jachwi
-install -d -o root -g root -m 0755 /var/log/jachwi-diagnostics
-printf 'PREVIOUS DUMP\n' > /var/log/jachwi-diagnostics/thread-dumps.log
-chmod 0644 /var/log/jachwi-diagnostics/thread-dumps.log
-printf 'ROTATED DUMP\n' > /var/log/jachwi-diagnostics/thread-dumps.log.1
-install -d -m 0755 /var/log/jachwi-sunbae
-printf 'OLD GC\n' > /var/log/jachwi-sunbae/gc.log
-
-for round in 1 2; do
-    deploy_bundle
-    if [[ "${round}" == 1 ]]; then DEPLOY_GROUP=jachwi-sunbae-dev-group; else DEPLOY_GROUP=jachwi-sunbae-codeDeploy-group; fi
-    PATH="${T}/deploy-bin:${PATH}" DEPLOYMENT_GROUP_NAME="${DEPLOY_GROUP}" \
-        bash /opt/jachwi-sunbae/scripts/after_install.sh > "${T}/after_install.out" 2>&1
-    check "AfterInstall ${round}회차: 성공" [ $? -eq 0 ]
-done
-check "AfterInstall: 실행 파일 root 0755" [ "$(stat -c '%a %U %G' /usr/local/sbin/jachwi-thread-dump)" == "755 root root" ]
-check "AfterInstall: 저장소 스크립트와 동일" cmp -s "${SCRIPT}" /usr/local/sbin/jachwi-thread-dump
-check "AfterInstall: sudo 경로에서 실행 가능" bash -c 'PATH=/usr/local/sbin:/usr/bin command -v jachwi-thread-dump > /dev/null'
-check "AfterInstall: logrotate 설정 root 0644" [ "$(stat -c '%a %U %G' /etc/logrotate.d/jachwi-thread-dumps)" == "644 root root" ]
-check "AfterInstall: 진단 디렉터리 root 0700" [ "$(stat -c '%a %U %G' /var/log/jachwi-diagnostics)" == "700 root root" ]
-check "AfterInstall: 기존 덤프 보존" [ "$(cat /var/log/jachwi-diagnostics/thread-dumps.log)" == "PREVIOUS DUMP" ]
-check "AfterInstall: 순환된 덤프 보존" [ "$(cat /var/log/jachwi-diagnostics/thread-dumps.log.1)" == "ROTATED DUMP" ]
-check "AfterInstall: 기존 GC 로그 보존" grep -Fxq 'OLD GC' /var/log/jachwi-sunbae/gc.log
-check "AfterInstall: 기존 GC 로그 jachwi 쓰기" setpriv --reuid=jachwi --regid=jachwi --clear-groups bash -c '>> /var/log/jachwi-sunbae/gc.log'
-check "AfterInstall: GC 로그 디렉터리 jachwi 쓰기" setpriv --reuid=jachwi --regid=jachwi --clear-groups touch /var/log/jachwi-sunbae/gc.log.0
-check "AfterInstall: systemd 유닛 설치" grep -Fq -- '-Xlog:gc*,safepoint:file=/var/log/jachwi-sunbae/gc.log:time,uptime,level,tags:filecount=3,filesize=5M' /etc/systemd/system/jachwi-sunbae.service
-check "AfterInstall: 유닛 설치 순서 유지" grep -q 'daemon-reload' "${T}/deploy-systemctl.calls"
-
-deploy_bundle
-rm /opt/jachwi-sunbae/scripts/jachwi-thread-dumps.logrotate
-PATH="${T}/deploy-bin:${PATH}" DEPLOYMENT_GROUP_NAME=jachwi-sunbae-dev-group \
-    bash /opt/jachwi-sunbae/scripts/after_install.sh > "${T}/after_install.out" 2>&1
-check "AfterInstall: 산출물 누락 시 실패" [ $? -ne 0 ]
-check "AfterInstall: 누락 파일 안내" grep -Fq '배포 산출물에 진단 도구 파일이 없다' "${T}/after_install.out"
-
 # --- systemd 유닛 -------------------------------------------------------------------------
-deploy_bundle
+install -d /opt/jachwi-sunbae/bin
+install -m 0755 "${DEPLOY_DIR}/scripts/log_service_exit.sh" /opt/jachwi-sunbae/bin/
 mkdir -p /etc/jachwi-sunbae && touch /etc/jachwi-sunbae/app.env
 [[ -e /usr/bin/java ]] || ln -s "$(readlink -f "$(command -v java)")" /usr/bin/java
 systemd-analyze verify "${DEPLOY_DIR}/jachwi-sunbae.service" > "${T}/verify.out" 2>&1

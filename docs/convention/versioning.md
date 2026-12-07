@@ -47,12 +47,12 @@ python3 .github/scripts/check_changelog.py "$(tr -d '[:space:]' < VERSION)"
 ## 롤백 기준
 
 1. 장애가 발생한 환경의 제품 버전과 커밋을 기록한다.
-2. `CHANGELOG.md`와 GitHub Release에서 직전 정상 버전의 태그를 확인한다.
-3. 해당 태그의 커밋 또는 CodePipeline의 직전 정상 실행을 같은 환경에 재배포한다.
+2. `CHANGELOG.md`, 배포 기록과 EC2의 `.healthy` 릴리스에서 직전 정상 커밋을 확인한다.
+3. [롤백 절차](../../backend/docs/operations/rollback.md)에 따라 직전 정상 SHA를 재배포한다.
 4. 프론트엔드는 `/version.json`, 백엔드는 `/actuator/info`를 조회해 복구된 버전과 커밋을 확인한다.
 
 운영 브랜치의 이력을 덮어쓰거나 태그를 이동하지 않는다. 잘못된 릴리스는 새 PATCH 버전으로 수정하고, 긴급 복구는 기존 태그를 기준으로 재배포한다.
 
 ## 릴리스 태그
 
-운영 릴리스가 `main`에 반영된 뒤 `vMAJOR.MINOR.PATCH` 형식으로 태그를 생성한다. 개발 브랜치나 `develop` 반영 시점에는 릴리스 태그를 만들지 않는다.
+운영 릴리스가 `main`에 반영된 뒤 `vMAJOR.MINOR.PATCH` 형식으로 태그를 생성한다. 작업 브랜치 반영 시점에는 릴리스 태그를 만들지 않는다. 태그·GitHub Release 생성은 별도 릴리스 작업이며, 배포 워크플로는 contents: read 권한으로 커밋 SHA 산출물만 배포한다.

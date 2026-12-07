@@ -257,13 +257,13 @@ describe('문턱 근처(경계) 결과는 더 재서 판정하기', () => {
   });
 });
 
-describe('develop 필수 검사 Check visual verdict', () => {
+describe('main 필수 검사 Check visual verdict', () => {
   const workflow = readFileSync(join(repoRoot, '.github/workflows/visual-verdict.yml'), 'utf8');
 
-  it('모든 PR에서 결과를 남기도록 paths 필터 없이 develop PR에 돈다', () => {
+  it('모든 PR에서 결과를 남기도록 paths 필터 없이 main PR에 돈다', () => {
     expect(workflow).not.toMatch(/^\s*paths(-ignore)?:/m);
     expect(workflow).toMatch(/^\s*types: \[opened, synchronize, reopened\]$/m);
-    expect(workflow).toMatch(/^\s*- develop$/m);
+    expect(workflow).toMatch(/^\s*- main$/m);
   });
 
   it('체크 이름은 Check visual verdict 이고 잡 전체를 건너뛰는 조건이 없다', () => {

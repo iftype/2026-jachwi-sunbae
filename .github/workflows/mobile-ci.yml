@@ -4,14 +4,12 @@ on:
   pull_request:
     branches:
       - main
-      - develop
     paths:
       - "mobile/**"
       - ".github/workflows/mobile-ci.yml"
   push:
     branches:
       - main
-      - develop
     paths:
       - "mobile/**"
       - ".github/workflows/mobile-ci.yml"

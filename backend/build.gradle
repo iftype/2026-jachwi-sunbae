@@ -9,7 +9,6 @@ version = '4.7.0'
 description = 'Jachwi Sunbae backend application'
 
 def sourceCommitId = providers.environmentVariable('SOURCE_COMMIT_ID')
-		.orElse(providers.environmentVariable('CODEBUILD_RESOLVED_SOURCE_VERSION'))
 		.orElse(providers.gradleProperty('sourceCommitId'))
 		.orElse('local')
 

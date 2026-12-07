@@ -3,9 +3,9 @@ set -euo pipefail
 
 SERVICE="${SERVICE:-jachwi-sunbae.service}"
 # 포트는 application-prod.yml 의 server.port 와 같아야 한다.
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:80/actuator/health}"
-INFO_URL="${INFO_URL:-http://127.0.0.1:80/actuator/info}"
-REVISION_FILE="${REVISION_FILE:-/opt/jachwi-sunbae/deployment-revision.txt}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8080/actuator/health}"
+INFO_URL="${INFO_URL:-http://127.0.0.1:8080/actuator/info}"
+REVISION_FILE="${REVISION_FILE:-/opt/jachwi-sunbae/current/deployment-revision.txt}"
 ATTEMPTS="${ATTEMPTS:-48}"
 INTERVAL="${INTERVAL:-5}"
 SYSTEMCTL="${SYSTEMCTL:-systemctl}"

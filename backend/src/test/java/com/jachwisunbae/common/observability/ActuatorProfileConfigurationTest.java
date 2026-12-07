@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.xml.parsers.DocumentBuilderFactory;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.DefaultBootstrapContext;
@@ -22,17 +23,18 @@ import org.w3c.dom.Element;
 // 애플리케이션을 띄우지 않고 실제 application*.yml을 프로필 순서대로 읽어 Actuator 설정만 확인한다.
 class ActuatorProfileConfigurationTest {
 
-    @ParameterizedTest
-    @ValueSource(strings = {"dev", "prod"})
-    @DisplayName("dev·prod 프로필은 기존 API 포트와 Actuator 설정을 유지한다")
-    void serverProfilesExposePrometheusOnApplicationPort(final String profile) {
-        Binder binder = binder(profile);
+    @Test
+    @DisplayName("운영 API와 Actuator는 loopback 8080에서만 수신하고 Nginx 전달 헤더를 처리한다")
+    void productionExposesActuatorOnLoopbackApplicationPort() {
+        Binder binder = binder("prod");
 
         ManagementServerProperties server = binder.bindOrCreate("management.server", ManagementServerProperties.class);
         WebEndpointProperties web = binder.bindOrCreate("management.endpoints.web", WebEndpointProperties.class);
         MetricsProperties metrics = binder.bindOrCreate("management.metrics", MetricsProperties.class);
 
-        assertThat(binder.bind("server.port", Integer.class).get()).isEqualTo(80);
+        assertThat(binder.bind("server.port", Integer.class).get()).isEqualTo(8080);
+        assertThat(binder.bind("server.address", String.class).get()).isEqualTo("127.0.0.1");
+        assertThat(binder.bind("server.forward-headers-strategy", String.class).get()).isEqualTo("framework");
         assertThat(server.getPort()).isNull();
         assertThat(server.getAddress()).isNull();
         assertThat(web.getExposure().getInclude()).containsExactlyInAnyOrder("health", "info", "prometheus");
@@ -41,7 +43,7 @@ class ActuatorProfileConfigurationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"local", "test", "dev", "prod"})
-    @DisplayName("dev 프로필 분리 이후에도 서버는 JSON 파일 로그를, 로컬·테스트는 콘솔 로그만 사용한다")
+    @DisplayName("운영만 JSON 파일 로그를 사용하고 나머지 프로필은 콘솔 로그를 사용한다")
     void profilesSelectTheExistingLogDestinations(final String profile) throws Exception {
         StandardEnvironment environment = new StandardEnvironment();
         environment.setActiveProfiles(profile);
@@ -59,7 +61,7 @@ class ActuatorProfileConfigurationTest {
                 }
             }
         }
-        assertThat(appenders).containsExactlyElementsOf(List.of("dev", "prod").contains(profile)
+        assertThat(appenders).containsExactlyElementsOf(profile.equals("prod")
                 ? List.of("CONSOLE", "JSON_FILE") : List.of("CONSOLE"));
     }
 

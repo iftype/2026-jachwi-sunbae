@@ -93,7 +93,7 @@
 
 ## 6. 세븐일레븐 Dev 적용 전 확인 사항
 
-1. 세븐일레븐 수집을 켤 환경을 하나로 정한다. Dev에서 검증할 경우 `application-dev.yml`에만 `promotion.collection.seven-eleven.enabled: true`를 추가하고 Prod는 끈 상태로 둔다.
+1. 세븐일레븐 수집은 한 환경에서만 실행한다. 검증은 별도 로컬 환경에서 수행하고 운영은 기본 비활성 상태를 유지한다. 운영 활성화가 필요하면 담당자가 `/etc/jachwi-sunbae/app.env`의 `PROMOTION_COLLECTION_SEVEN_ELEVEN_ENABLED`를 관리한다.
 2. 04:00 KST 이후에 배포해 기동 5분 뒤 최초 적재를 확인한다. 같은 날 별도로 세븐일레븐에 요청하거나 재배포하지 않는다.
 3. 수집 결과를 로그로 확인한다.
    - 성공: `promotion-collection-end brand=SEVEN_ELEVEN success=true`의 `rawCount`·`duplicateCount`·`storedCount`

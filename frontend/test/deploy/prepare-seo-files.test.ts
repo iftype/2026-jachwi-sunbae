@@ -30,17 +30,8 @@ it('원본 index.html에는 noindex가 없다', () => {
   expect(readFileSync(path.join(frontendDir, 'index.html'), 'utf8')).not.toMatch(/name="robots"/);
 });
 
-it('dev는 크롤링을 열고 index.html head에 noindex를 넣되 사이트 확인 태그는 남긴다', () => {
-  const dist = createDist();
-  run('dev', dist);
-  run('dev', dist);
-
-  const html = readFileSync(path.join(dist, 'index.html'), 'utf8');
-  expect(html.split(noindex)).toHaveLength(2);
-  expect(html.indexOf(noindex)).toBeLessThan(html.indexOf('</head>'));
-  expect(html).toContain('name="naver-site-verification"');
-  expect(readFileSync(path.join(dist, 'robots.txt'), 'utf8')).toBe('User-agent: *\nAllow: /\n');
-  expect(existsSync(path.join(dist, 'sitemap.xml'))).toBe(false);
+it('제거한 dev 배포 환경은 거절한다', () => {
+  expect(() => run('dev', createDist())).toThrow();
 });
 
 it('prod는 파일을 바꾸지 않는다', () => {

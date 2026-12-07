@@ -21,7 +21,7 @@ schedule은 기본 브랜치(develop)의 워크플로 파일로 돌고, cron은 
 ## 측정 환경
 
 - ubuntu 러너에서 `reactivecircus/android-emulator-runner`(KVM, API 35 google_apis x86_64, pixel_6, swiftshader)로 에뮬레이터를 띄운다. 이미지의 WebView와 크롬은 124다.
-- 같은 운영 빌드를 `serve.mjs --api mock --delay 300 --cache prod --faults`로 띄운다. 모든 `/api` 응답은 300ms 뒤에 오고, 정적 파일은 운영(`publish.sh`)과 같은 캐시 헤더를 쓴다. `--faults`는 실패 주입을 켠다.
+- 같은 운영 빌드를 `serve.mjs --api mock --delay 300 --cache prod --faults`로 띄운다. 모든 `/api` 응답은 300ms 뒤에 오고, 정적 파일은 운영(Nginx)과 같은 캐시 헤더를 쓴다. `--faults`는 실패 주입을 켠다.
 - 목 시나리오의 네이버 지도 SDK는 무게만 같은 목(`map-sdk-stub.mjs`)이다. 지도는 뜨지 않으므로 지도를 눌러야 하는 단계는 실제 지도 시나리오에서만 잰다(아래 "실제 지도와 실사용 값").
 - 회선은 CDP로 보통 4G(지연 70ms, 내려받기 9Mbps)를 걸고, CPU는 기기 그대로다.
 - 앱 웹뷰는 `mobile/App.tsx`의 WebView 설정(UA 꼬리 `JachwiSunbae/<버전> android`, DOM 저장소, 혼합 콘텐츠 차단, 서드파티 쿠키 끔, 위치 허용)을 옮긴 최소 셸 앱(`android/webview-shell`)이다. 네이티브 맥락 스크립트는 `mobile/src/webBridge.ts`를 그대로 넣는다.

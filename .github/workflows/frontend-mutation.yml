@@ -3,25 +3,24 @@ name: Frontend Mutation
 # 뮤테이션 테스트는 오래 걸리고 병합 조건도 아니라서 PR마다 돌리지 않는다.
 # - PR: `mutation` 라벨이 붙은 PR에서만 바뀐 로직 파일에 돌린다.
 # - 수동: workflow_dispatch로 바뀐 파일만 또는 전체를 고른다.
-# - 주 1회: develop 전체에 돌려 점수를 Step Summary에 남긴다.
+# - 주 1회: main 전체에 돌려 점수를 Step Summary에 남긴다.
 # Frontend CI와 파일을 나눈 이유는 라벨 이벤트가 lint, test, build까지 다시 돌리지 않게 하기 위해서다.
 on:
   pull_request:
     branches:
       - main
-      - develop
     types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       scope:
-        description: 'changed: origin/develop 이후 바뀐 로직 파일만, full: 대상 전체'
+        description: 'changed: origin/main 이후 바뀐 로직 파일만, full: 대상 전체'
         type: choice
         options:
           - changed
           - full
         default: changed
   schedule:
-    # 매주 월요일 09:30 KST. schedule은 기본 브랜치(main)의 이 파일로 실행되므로 develop을 직접 체크아웃한다.
+    # 매주 월요일 09:30 KST. schedule은 기본 브랜치(main)의 이 파일로 실행되므로 main을 직접 체크아웃한다.
     - cron: '30 0 * * 1'
 
 permissions:
@@ -66,7 +65,7 @@ jobs:
       - name: Detect changed logic files
         id: changes
         env:
-          MUTATION_BASE: origin/${{ github.base_ref || 'develop' }}
+          MUTATION_BASE: origin/${{ github.base_ref || 'main' }}
         run: |
           TARGETS="$(node scripts/mutation-changed.mjs "${MUTATION_BASE}" --list)"
           if [[ -n "${TARGETS}" ]]; then
@@ -89,12 +88,12 @@ jobs:
           key: mutation-incremental-${{ github.head_ref || github.ref_name }}-${{ github.sha }}
           restore-keys: |
             mutation-incremental-${{ github.head_ref || github.ref_name }}-
-            mutation-incremental-${{ github.base_ref || 'develop' }}-
+            mutation-incremental-${{ github.base_ref || 'main' }}-
 
       - name: Run mutation tests on changed logic files
         if: steps.changes.outputs.logic == 'true'
         env:
-          MUTATION_BASE: origin/${{ github.base_ref || 'develop' }}
+          MUTATION_BASE: origin/${{ github.base_ref || 'main' }}
         run: node scripts/mutation-changed.mjs "${MUTATION_BASE}" 2>&1 | tee mutation.log
 
       - name: Write mutation summary
@@ -120,7 +119,7 @@ jobs:
 
   full:
     name: Mutation test all logic
-    # develop 전체 점수를 주 1회 남긴다. 로컬 7 워커 기준 약 100분이 걸려 시간 제한을 넉넉히 둔다.
+    # main 전체 점수를 주 1회 남긴다. 로컬 7 워커 기준 약 100분이 걸려 시간 제한을 넉넉히 둔다.
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.scope == 'full')
     runs-on: ubuntu-latest
     timeout-minutes: 300
@@ -133,19 +132,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+          ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
 
       - name: Set up frontend
         uses: ./.github/actions/setup-frontend
 
-      # 저장한 증분 결과는 develop 대상 PR의 changed job도 이어 쓴다.
+      # 저장한 증분 결과는 main 대상 PR의 changed job도 이어 쓴다.
       - name: Restore incremental mutation report
         uses: actions/cache@v5
         with:
           path: frontend/reports/mutation/incremental.json
-          key: mutation-incremental-${{ github.event_name == 'schedule' && 'develop' || github.ref_name }}-${{ github.run_id }}
+          key: mutation-incremental-${{ github.event_name == 'schedule' && 'main' || github.ref_name }}-${{ github.run_id }}
           restore-keys: |
-            mutation-incremental-${{ github.event_name == 'schedule' && 'develop' || github.ref_name }}-
+            mutation-incremental-${{ github.event_name == 'schedule' && 'main' || github.ref_name }}-
 
       - name: Run mutation tests on all logic files
         run: npm run test:mutation 2>&1 | tee mutation.log

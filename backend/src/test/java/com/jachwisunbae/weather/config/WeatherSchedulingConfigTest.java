@@ -11,9 +11,9 @@ import com.jachwisunbae.notification.service.WeatherNotificationDispatchService;
 import com.jachwisunbae.weather.service.WeatherCleanupService;
 import com.jachwisunbae.weather.service.WeatherCollectionService;
 import java.time.Clock;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
@@ -43,9 +43,11 @@ class WeatherSchedulingConfigTest {
         });
     }
 
-    @Test
-    void localProfileRegistersNoJobsWithoutExternalCredentials() {
-        profile("local").run(context -> {
+    @ParameterizedTest
+    @ValueSource(strings = {"local", "dev"})
+    @DisplayName("로컬과 제거한 dev 프로필은 날씨 작업을 자동 실행하지 않는다")
+    void nonProductionProfilesRegisterNoJobsWithoutExternalCredentials(final String name) {
+        profile(name).run(context -> {
             assertThat(context).hasNotFailed().doesNotHaveBean(WeatherCollectionScheduler.class)
                     .doesNotHaveBean(WeatherCleanupScheduler.class).doesNotHaveBean(WeatherNotificationScheduler.class);
             assertThat(context.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).isEmpty();
@@ -54,32 +56,27 @@ class WeatherSchedulingConfigTest {
         });
     }
 
-    @ParameterizedTest
-    @CsvSource({"dev, jachwi-sunbae-de, true", "prod, jachwi-sunbae-prod, true"})
-    void serverProfilesCollectAndCleanAndNotify(final String profile, final String projectId,
-            final boolean notifies) {
-        profile(profile).run(context -> {
+    @Test
+    @DisplayName("운영의 날씨 수집·정리·알림과 Firebase 프로젝트를 유지한다")
+    void productionCollectsAndCleansAndNotifies() {
+        profile("prod").run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(WeatherCollectionScheduler.class)
-                    .hasSingleBean(WeatherCleanupScheduler.class);
-            assertThat(context.getBeansOfType(WeatherNotificationScheduler.class)).hasSize(notifies ? 1 : 0);
-            assertThat(context.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks())
-                    .hasSize(notifies ? 4 : 2);
-            assertThat(context.getEnvironment().getProperty("weather.notification.enabled", Boolean.class))
-                    .isEqualTo(notifies);
-            assertThat(context.getEnvironment().getProperty("weather.notification.firebase-project-id")).isEqualTo(projectId);
-            assertThat(context.getEnvironment().getProperty("server.port", Integer.class)).isEqualTo(80);
+                    .hasSingleBean(WeatherCleanupScheduler.class).hasSingleBean(WeatherNotificationScheduler.class);
+            assertThat(context.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).hasSize(4);
+            assertThat(context.getEnvironment().getProperty("weather.notification.enabled", Boolean.class)).isTrue();
+            assertThat(context.getEnvironment().getProperty("weather.notification.firebase-project-id"))
+                    .isEqualTo("jachwi-sunbae-prod");
             verifyNoInteractions(collection, cleanup, notification);
         });
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"dev", "prod"})
-    void enablingPreparedNotificationsRegistersAllThreeSchedulers(final String profile) {
-        // 실제 Firebase에 연결하지 않고 서비스 대역으로 YAML의 enabled=true 전환만 검증한다.
-        profile(profile).withPropertyValues("weather.notification.enabled=true").run(context -> {
+    @Test
+    @DisplayName("운영 환경변수로 알림만 중지해도 수집과 정리는 유지한다")
+    void disablingNotificationsKeepsProductionCollectionAndCleanup() {
+        profile("prod").withPropertyValues("weather.notification.enabled=false").run(context -> {
             assertThat(context).hasNotFailed().hasSingleBean(WeatherCollectionScheduler.class)
-                    .hasSingleBean(WeatherCleanupScheduler.class).hasSingleBean(WeatherNotificationScheduler.class);
-            assertThat(context.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).hasSize(4);
+                    .hasSingleBean(WeatherCleanupScheduler.class).doesNotHaveBean(WeatherNotificationScheduler.class);
+            assertThat(context.getBean(ScheduledAnnotationBeanPostProcessor.class).getScheduledTasks()).hasSize(2);
             verifyNoInteractions(collection, cleanup, notification);
         });
     }

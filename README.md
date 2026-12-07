@@ -57,9 +57,9 @@
 | Frontend   | React 19, TypeScript, Webpack, React Router, TanStack Query, Emotion                                                |
 | Mobile     | React Native, React Native WebView, Firebase Cloud Messaging, Notifee                                               |
 | Database   | MySQL(Amazon RDS)                                                                                                   |
-| Infra      | AWS VPC, ALB, EC2·Auto Scaling Group, S3, CloudFront, Bedrock                                                       |
+| Infra      | AWS VPC, EC2, RDS, S3, Bedrock, Nginx, systemd                                                                      |
 | Monitoring | Prometheus, Grafana, Micrometer, Amazon CloudWatch, Amazon SNS, PostHog, Discord                                    |
-| CI/CD      | GitHub Actions, AWS CodePipeline, AWS CodeDeploy                                                                    |
+| CI/CD      | GitHub Actions, AWS OIDC, SSM                                                                                       |
 | Test·QA    | JUnit, Testcontainers, ArchUnit, Vitest, Testing Library, MSW, Storybook, Stryker, Playwright                       |
 
 ## 팀원 소개

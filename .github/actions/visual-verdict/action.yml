@@ -5,7 +5,7 @@ description: >-
 
 inputs:
   before-sha:
-    description: 전 커밋(PR이면 develop과의 머지 기준 커밋)
+    description: 전 커밋(PR이면 main과의 머지 기준 커밋)
     required: true
   after-sha:
     description: 후 커밋(PR이면 그 실행의 head 커밋)
@@ -57,7 +57,7 @@ runs:
           fi
         done
 
-    # develop 쪽(전)은 커밋마다 같은 빌드라 캐시한다. 포트가 빌드에 박히므로 키에 넣는다.
+    # main 쪽(전)은 커밋마다 같은 빌드라 캐시한다. 포트가 빌드에 박히므로 키에 넣는다.
     - name: Restore before build
       id: before-dist
       uses: actions/cache@v5

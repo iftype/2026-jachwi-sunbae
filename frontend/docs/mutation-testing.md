@@ -20,7 +20,7 @@ UI 컴포넌트와 화면 통합 테스트는 대상에 넣지 않습니다. 변
 ## 2. 실행 방법
 
 ```bash
-# 바뀐 로직 파일에만 돌린다. 기준은 origin/develop이고 인자로 바꿀 수 있다.
+# 바뀐 로직 파일에만 돌린다. 기준은 origin/main이고 인자로 바꿀 수 있다.
 npm run test:mutation:changed
 npm run test:mutation:changed -- HEAD~3
 

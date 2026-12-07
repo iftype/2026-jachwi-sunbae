@@ -1,47 +1,8 @@
 # 모니터링
 
-- 상태: dev·prod 애플리케이션·서비스 종료 로그 수집, 환경별 5종 경보 및 운영 대시보드 적용, 메트릭 노출 구성, dev·prod 공통 GC 로그·Thread Dump 수집 도구 배포
+단일 EC2의 Nginx·systemd·애플리케이션 로그와 localhost 메트릭을 사용한다. 기존 ALB·ASG·dev 경보는 새 구조에 적용되지 않는다. 새 계정의 CloudWatch 로그 수집·대시보드·경보는 후속 AWS 작업이며 이 코드 수정으로 생성하지 않는다.
 
-현재 예산에서는 구조화 로그로 장애 발생 시각과 원인을 찾고, 기존 CloudWatch·ALB 지표로 서비스 상태를 확인한다. JVM·HTTP·HikariCP 메트릭은 `/actuator/prometheus`로 노출한다.
-
-## 운영 대시보드
-
-[CloudWatch 자취선배 운영 대시보드](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#dashboards/dashboard/jachwi-sunbae-operations)는 서울 리전의 dev·prod를 한 화면에서 비교한다. 기본 조회 범위는 최근 6시간이다.
-
-| 영역          | 위젯명                           | 확인할 내용                                         |
-| ------------- | -------------------------------- | --------------------------------------------------- |
-| 경보 상태     | dev 경보 상태                    | dev의 HTTP 5xx·서비스 종료·CPU·대상 그룹 경보 상태  |
-| 경보 상태     | prod 경보 상태                   | prod의 HTTP 5xx·서비스 종료·CPU·대상 그룹 경보 상태 |
-| 오류          | HTTP 5xx 발생 수 (5분)           | 애플리케이션 요청 로그의 환경별 5xx 합계            |
-| 오류          | ALB 대상 5xx 응답 수 (5분)       | ALB 대상 그룹의 환경별 5xx 합계                     |
-| 오류          | 최근 HTTP 5xx 요청 (dev + prod)  | 최근 요청의 시각·환경·요청 ID·경로                  |
-| 가용성        | ALB 정상 대상 수 (1분 최솟값)    | dev·prod 대상 그룹의 정상 대상 수                   |
-| 트래픽·성능   | ALB 요청 수 (5분 합계)           | 환경별 대상 그룹에 전달된 요청 수                   |
-| 트래픽·성능   | ALB 대상 응답 시간 p95 (초)      | 환경별 대상 그룹의 응답 시간 95백분위수             |
-| 프로세스·자원 | 서비스 비정상 종료 수 (1분)      | 환경별 서비스 비정상 종료 건수                      |
-| 프로세스·자원 | EC2 CPU 사용률 (ASG별, 5분 평균) | 환경별 Auto Scaling 그룹의 평균 CPU 사용률          |
-
-ALB 요청 수는 대상으로 전달된 요청만 집계한다. 트래픽이 없는 구간의 요청 수·응답 시간·5xx 그래프에는 데이터가 없을 수 있다. 대시보드의 경보 상태와 실제 요청 오류는 함께 확인한다.
-
-## 경보
-
-2026-10-01 기준, dev·prod에 아래 5종의 경보를 같은 조건으로 설정했다. 모든 경보는 경보 진입과 정상 복귀를 각 환경의 `jachwi-sunbae-{dev|prod}-ops-alerts` SNS 주제에 알린다.
-
-| 관찰 대상          | dev 경보                                                                                                                                                          | prod 경보                                                                                                                                                           | 발동 조건                                              | 누락 데이터 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------- |
-| HTTP 5xx           | [`jachwi-dev-http-5xx`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-dev-http-5xx)                   | [`jachwi-prod-http-5xx`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-prod-http-5xx)                   | `Http5xxCount` 5분 합계 ≥ 5, 1/1                       | 정상 취급   |
-| 서비스 비정상 종료 | [`jachwi-dev-service-failure`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-dev-service-failure)     | [`jachwi-prod-service-failure`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-prod-service-failure)     | `ServiceFailureCount` 1분 합계 ≥ 1, 1/1                | 정상 취급   |
-| CPU 사용률         | [`jachwi-dev-cpu-high`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-dev-cpu-high)                   | [`jachwi-prod-cpu-high`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-prod-cpu-high)                   | ASG `CPUUtilization` 5분 평균 ≥ 80%, 3/3               | 정상 취급   |
-| 정상 대상 없음     | [`jachwi-dev-no-healthy-target`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-dev-no-healthy-target) | [`jachwi-prod-no-healthy-target`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-prod-no-healthy-target) | ALB 대상 그룹 `HealthyHostCount` 1분 최솟값 < 1, 2/2   | 장애 취급   |
-| 비정상 대상 감지   | [`jachwi-dev-unhealthy-target`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-dev-unhealthy-target)   | [`jachwi-prod-unhealthy-target`](https://ap-northeast-2.console.aws.amazon.com/cloudwatch/home?region=ap-northeast-2#alarmsV2:alarm/jachwi-prod-unhealthy-target)   | ALB 대상 그룹 `UnHealthyHostCount` 1분 최솟값 ≥ 1, 2/2 | 정상 취급   |
-
-HTTP 5xx는 각 환경의 `/jachwi-sunbae/{dev|prod}/application` 로그 그룹에 `{ $.status >= 500 }` 패턴의 `jachwi-{dev|prod}-http-5xx` 지표 필터를 둔다. 요청 로그의 `status`가 500 이상이면 `JachwiSunbae/{Dev|Prod} / Http5xxCount`에 1을 더하고, 일치하지 않는 로그가 들어오면 기본값 0을 게시한다. 5분에 1~4건의 5xx는 경보가 울리지 않으며, 경보가 정상이라고 해서 요청이나 로그 수집이 정상이라는 뜻도 아니다. 로그 수집 중단과 대상 그룹의 정상 호스트 수는 별도 지표로 판단한다.
-
-prod HTTP 5xx 지표 필터는 생성 이후 수집된 로그에만 적용된다. 생성 전 로그를 소급 집계하지 않는다. prod SNS 주제에는 확인된 구독 1개가 있다. 실제 경보 메일 수신은 이후 경보 전환 기록과 팀 메일함을 함께 확인한다.
-
-서비스 비정상 종료는 각 환경의 `/jachwi-sunbae/{dev|prod}/service-events` 로그 그룹에 `{ $.event_type = "service_exit" && $.service_result != "success" }` 패턴의 지표 필터를 둔다. 필터 이름은 `jachwi-{dev|prod}-service-failure`, 지표는 `JachwiSunbae/{Dev|Prod} / ServiceFailureCount`이며 일치 시 1, 기본값 0, 단위는 `Count`다. prod 필터도 생성 전 로그에는 소급 적용되지 않는다.
-
-CPU 경보는 인스턴스 ID 대신 `jachwi-sunbae-{dev|prod}-asg`를 차원으로 사용한다. ALB 경보는 공통 `jachwi-sunbae-alb`와 환경별 대상 그룹(`jachwi-sunbae-dev-tg`, `jachwi-sunbae-tg`)을 함께 사용한다. 경보의 설정과 SNS 연결은 콘솔에서 확인했으며, 실제 장애에 따른 알림 수신 여부는 별도 검증이 필요하다.
+운영자가 확인할 대상은 EC2 CPU·메모리·디스크, Nginx 5xx/지연, systemd 재시작, RDS 연결, 인증서 갱신이다. 기존 JSON·GC·Thread Dump 형식은 보존한다.
 
 ## 관찰 대상
 
@@ -87,12 +48,12 @@ HTTP `uri` 태그는 실제 값이 아닌 경로 템플릿 (`/api/properties/{pr
 
 ## 로그 구성
 
-| 실행 환경           | 출력                  | 용도                           |
-| ------------------- | --------------------- | ------------------------------ |
-| `local`, `test`     | 사람이 읽는 콘솔 로그 | 개발과 테스트                  |
-| `dev`·`prod` 프로필 | 콘솔 + ECS JSON 파일  | dev·prod EC2와 CloudWatch 수집 |
+| 실행 환경       | 출력                  | 용도                              |
+| --------------- | --------------------- | --------------------------------- |
+| `local`, `test` | 사람이 읽는 콘솔 로그 | 개발과 테스트                     |
+| `prod` 프로필   | 콘솔 + ECS JSON 파일  | 운영 EC2와 선택적 CloudWatch 수집 |
 
-Dev와 Prod는 각각 Spring의 `dev`·`prod` 프로필을 사용하며 두 프로필 모두 기존 ECS JSON 파일 로그 설정을 유지한다. 기존 Dev의 `prod` 프로필은 배포 전에 Vault 설정에서 전환한다. `DEPLOYMENT_ENVIRONMENT`를 각각 `dev`, `prod`로 두어 JSON의 `service.environment`를 구분한다.
+운영은 prod 프로필과 `DEPLOYMENT_ENVIRONMENT=prod`를 사용한다.
 
 로그 파일은 다음과 같다.
 
@@ -117,7 +78,7 @@ JWT 인증으로 회원이 확인된 요청은 HTTP 완료 로그에 `member_id`
 
 `/etc/jachwi-sunbae/app.env`에 `DEPLOYMENT_ENVIRONMENT`와 `LOG_PATH`를 환경에 맞게 추가한다.
 
-배포의 `AfterInstall`이 로그 디렉터리와 `jachwi` 사용자의 쓰기 권한을 만든다. 배포 후 다음을 확인한다.
+초기 설치의 `deploy/bootstrap.sh`이 로그 디렉터리와 `jachwi` 사용자의 쓰기 권한을 만든다. 배포 후 다음을 확인한다.
 
 ```bash
 sudo systemctl status jachwi-sunbae.service
@@ -130,7 +91,7 @@ sudo tail -n 20 /var/log/jachwi-sunbae/service-events.log
 
 ### 1. 권한 확인
 
-dev·prod EC2의 `ec2-project` instance role에 `CloudWatchAgentServerPolicy`와 동등한 권한이 필요하다. 팀이 role 정책을 바꿀 수 없다면 인프라 담당자에게 다음 권한을 요청한다.
+새 EC2 instance role에 `CloudWatchAgentServerPolicy`와 동등한 권한이 필요하다. 팀이 role 정책을 바꿀 수 없다면 인프라 담당자에게 다음 권한을 요청한다.
 
 - `logs:CreateLogGroup`
 - `logs:CreateLogStream`
@@ -147,7 +108,6 @@ CloudWatch Logs에서 다음 로그 그룹을 만들고 보존 기간을 7일로
 
 | 환경 | 애플리케이션                      | 프로세스 종료                        |
 | ---- | --------------------------------- | ------------------------------------ |
-| dev  | `/jachwi-sunbae/dev/application`  | `/jachwi-sunbae/dev/service-events`  |
 | prod | `/jachwi-sunbae/prod/application` | `/jachwi-sunbae/prod/service-events` |
 
 부하 테스트 전후의 로그가 7일보다 오래 필요하면 이슈에 필요한 시각 범위를 기록한 뒤 해당 기간만 보존 기간을 늘린다.
@@ -162,7 +122,7 @@ sudo yum install -y amazon-cloudwatch-agent
 
 ### 4. Agent 설정
 
-dev EC2에서는 `/opt/aws/amazon-cloudwatch-agent/etc/jachwi-sunbae.json`을 다음과 같이 만든다. prod는 로그 그룹의 `/dev/`만 `/prod/`로 바꾼다.
+운영 EC2에서는 `/opt/aws/amazon-cloudwatch-agent/etc/jachwi-sunbae.json`을 다음과 같이 만든다.
 
 ```json
 {
@@ -176,13 +136,13 @@ dev EC2에서는 `/opt/aws/amazon-cloudwatch-agent/etc/jachwi-sunbae.json`을 �
         "collect_list": [
           {
             "file_path": "/var/log/jachwi-sunbae/application.log",
-            "log_group_name": "/jachwi-sunbae/dev/application",
+            "log_group_name": "/jachwi-sunbae/prod/application",
             "log_stream_name": "{instance_id}-application",
             "retention_in_days": 7
           },
           {
             "file_path": "/var/log/jachwi-sunbae/service-events.log",
-            "log_group_name": "/jachwi-sunbae/dev/service-events",
+            "log_group_name": "/jachwi-sunbae/prod/service-events",
             "log_stream_name": "{instance_id}-service-events",
             "retention_in_days": 7
           }
