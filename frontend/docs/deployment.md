@@ -41,7 +41,7 @@ Nginx는 React Router 경로에 SPA fallback을 적용한다. index, version, ro
 
 ## 배포 확인
 
-아래 요청은 후속 실제 배포 이후 실행한다.
+아래 요청은 운영 배포 후 확인 절차다. 운영자는 신규 환경의 실제 기능 검증을 완료했으며, 이후 배포도 같은 절차로 점검한다.
 
 ```bash
 curl -I https://www.jachwi-sunbae.kr/

@@ -1,6 +1,6 @@
 # 단일 EC2 운영 배포
 
-운영 브랜치는 `main` 하나다. `main` push에서 GitHub Actions가 백엔드·프론트엔드·문서를 검사하고, 같은 커밋의 산출물을 S3에 올린 뒤 SSM으로 EC2 배포 스크립트를 실행한다. 이 문서와 스크립트 작성은 AWS 리소스 변경이나 실제 배포를 수행하지 않는다.
+운영 브랜치는 `main` 하나다. `main` push에서 GitHub Actions가 백엔드·프론트엔드·문서를 검사하고, 같은 커밋의 산출물을 S3에 올린 뒤 SSM으로 EC2 배포 스크립트를 실행한다. 2026-12-09 운영자 확인 기준 신규 개인 AWS 이전·자동 배포·실제 서비스 기능 검증을 완료했다. 아래 초기 설치 절차는 서버 재구성용이며 운영 서버에 반복 실행하는 정기 작업이 아니다.
 
 ## 운영 구성
 
@@ -12,11 +12,11 @@
 | 프론트엔드                | `https://www.jachwi-sunbae.kr`                                             |
 | 백엔드                    | `https://api.jachwi-sunbae.kr`                                             |
 | RDS                       | `jachwi-sunbae-prod-db.c30280sa2kfd.ap-northeast-2.rds.amazonaws.com:3306` |
-| DB / 엔진                 | `jachwi_sunbae_prod` / MySQL 8.4.13                                        |
+| DB / 엔진                 | `jachwi_sunbae_prod` / MySQL 8.4.13 / `db.t4g.micro`                       |
 | S3                        | `jachwi-sunbae-prod-370478231524`                                          |
 | 사진 prefix / 배포 prefix | `jachwi-sunbae/` / `deploy/{commit-sha}/`                                  |
 
-Nginx가 React 정적 파일, HTTPS 종료, API 프록시를 맡는다. Spring Boot는 `127.0.0.1:8080`에서만 수신한다. Docker, ALB, ASG, CloudFront, CodePipeline, CodeDeploy, Vault를 운영 경로에서 사용하지 않는다. 로컬 개발과 Testcontainers 테스트의 Docker 사용은 유지한다.
+가비아 DNS의 운영 도메인에서 Nginx가 React 정적 파일, Let's Encrypt HTTPS 종료, API 프록시를 맡고 Certbot이 인증서를 자동 갱신한다. Firebase FCM을 사용하며 Bedrock 운영 모델은 Claude Sonnet 4.6이다. 별도 개발·성능 테스트 서버는 없다. Spring Boot는 `127.0.0.1:8080`에서만 수신한다. Docker, ALB, ASG, CloudFront, CodePipeline, CodeDeploy, Vault를 운영 경로에서 사용하지 않는다. 로컬 개발과 Testcontainers 테스트의 Docker 사용은 유지한다.
 
 ## 파일과 권한
 
@@ -36,7 +36,7 @@ systemd [유닛](../../deploy/jachwi-sunbae.service)은 `jachwi` 사용자로 �
 
 ## 초기 설치
 
-아래 명령은 **후속 EC2 작업**이다. 검토한 저장소 checkout을 EC2에 복사한 후 실행한다.
+아래 명령은 **신규 서버 재구성 시의 운영 변경**이다. 검토한 저장소 checkout을 EC2에 복사한 후 실행한다.
 
 ```bash
 sudo bash deploy/bootstrap.sh
@@ -50,26 +50,26 @@ AL2023의 SELinux가 활성화되어 있으면 bootstrap이 프록시 연결 허
 
 ## 운영 환경변수와 기능 보존
 
-기존 운영 설정을 안전한 경로로 `/etc/jachwi-sunbae/app.env`에 옮긴다. GitHub Actions, S3 산출물, 저장소에는 비밀값을 넣지 않는다. systemd의 `KEY=value` 형식을 사용하며 `export`, 셸 실행문, 변수 치환을 넣지 않는다. 배포 스크립트가 이 파일을 `source`하거나 출력하지 않는다.
+운영 설정은 `/etc/jachwi-sunbae/app.env`에서 관리한다. 변경 전 접근을 제한한 경로에 백업하고 `sudoedit`으로 필요한 항목만 수정한다. 승인된 운영 변경 시 systemd 재시작 후 health와 기능을 확인한다. 일반 배포는 이 파일을 덮어쓰지 않으며 이번 문서 정리에서는 환경 파일 변경·재시작을 하지 않는다. GitHub Actions, S3 산출물, 저장소에는 비밀값을 넣지 않는다. systemd의 `KEY=value` 형식을 사용하며 `export`, 셸 실행문, 변수 치환을 넣지 않는다. 배포 스크립트가 이 파일을 `source`하거나 출력하지 않는다.
 
-| 변수                                        | 새 운영 값                                                              |
-| ------------------------------------------- | ----------------------------------------------------------------------- |
-| `SPRING_PROFILES_ACTIVE`                    | `prod`                                                                  |
-| `DEPLOYMENT_ENVIRONMENT`                    | `prod`                                                                  |
-| `DB_HOST`                                   | `jachwi-sunbae-prod-db.c30280sa2kfd.ap-northeast-2.rds.amazonaws.com`   |
-| `DB_PORT` / `DB_NAME`                       | `3306` / `jachwi_sunbae_prod`                                           |
-| `DB_SSL_MODE`                               | `REQUIRED` (기존 JDBC TLS 설정 유지)                                    |
-| `DB_USERNAME` / `DB_PASSWORD`               | 후속 작업에서 생성하는 전용 애플리케이션 계정. `jachwi_admin` 사용 금지 |
-| `CORS_ALLOWED_ORIGINS`                      | `https://www.jachwi-sunbae.kr` 및 실제 필요한 기존 앱 Origin            |
-| `PHOTO_STORAGE_REGION`                      | `ap-northeast-2`                                                        |
-| `PHOTO_STORAGE_BUCKET`                      | `jachwi-sunbae-prod-370478231524`                                       |
-| `PHOTO_STORAGE_KEY_PREFIX`                  | `jachwi-sunbae/`                                                        |
-| `LOG_PATH`                                  | `/var/log/jachwi-sunbae`                                                |
-| `MAP_PROVIDER_MODE` / `MAP_NEARBY_PROVIDER` | `public` / `kakao` (백엔드 값)                                          |
+| 변수                                        | 새 운영 값                                                            |
+| ------------------------------------------- | --------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE`                    | `prod`                                                                |
+| `DEPLOYMENT_ENVIRONMENT`                    | `prod`                                                                |
+| `DB_HOST`                                   | `jachwi-sunbae-prod-db.c30280sa2kfd.ap-northeast-2.rds.amazonaws.com` |
+| `DB_PORT` / `DB_NAME`                       | `3306` / `jachwi_sunbae_prod`                                         |
+| `DB_SSL_MODE`                               | `REQUIRED` (기존 JDBC TLS 설정 유지)                                  |
+| `DB_USERNAME` / `DB_PASSWORD`               | 전용 애플리케이션 계정. `jachwi_admin` 사용 금지                      |
+| `CORS_ALLOWED_ORIGINS`                      | `https://www.jachwi-sunbae.kr` 및 실제 필요한 기존 앱 Origin          |
+| `PHOTO_STORAGE_REGION`                      | `ap-northeast-2`                                                      |
+| `PHOTO_STORAGE_BUCKET`                      | `jachwi-sunbae-prod-370478231524`                                     |
+| `PHOTO_STORAGE_KEY_PREFIX`                  | `jachwi-sunbae/`                                                      |
+| `LOG_PATH`                                  | `/var/log/jachwi-sunbae`                                              |
+| `MAP_PROVIDER_MODE` / `MAP_NEARBY_PROVIDER` | `public` / `kakao` (백엔드 값)                                        |
 
 `JWT_SECRET`과 `OAUTH_TOKEN_ENCRYPTION_KEY`는 기존 값을 그대로 옮긴다. 임의로 재생성하면 기존 토큰 검증·암호문 복호화에 영향을 준다. OAuth client/secret/redirect URI, Apple private key, 지도 API 키, 기상청 키, 관리자 설정 등은 [환경변수 문서](../guides/environment-variables.md)를 따라 기존 운영 값을 보존한다. 이전 `SERVER_PORT`, `SERVER_ADDRESS`, `SPRING_PROFILES_ACTIVE=dev` 같은 인프라 설정은 제거한다.
 
-Firebase 파일 경로와 prod 프로젝트 `jachwi-sunbae-prod`, 날씨·알림·할인·프로모션 스케줄러, Bedrock 모델/리전, OAuth 동작은 유지한다. Firebase JSON은 root가 별도로 안전하게 설치하고 `jachwi`가 읽을 수 있어야 한다. 파일이 없으면 배포가 시작되지 않는다. 긴급 알림 중단은 기존처럼 `WEATHER_NOTIFICATION_ENABLED=false`를 `app.env`에 설정하고 재시작하며, 정상화 후 해당 override를 제거한다.
+Firebase 파일 경로와 prod 프로젝트 `jachwi-sunbae-prod`, 날씨·알림·할인·프로모션 스케줄러, OAuth 동작은 유지한다. Bedrock은 서울 리전에서 EC2 Role로 인증하고 `PROPERTY_AI_BEDROCK_MODELID=global.anthropic.claude-sonnet-4-6`으로 코드 기본 모델을 재정의한다. [모델 변경·최소 권한 절차](../guides/environment-variables.md#bedrock-매물-이미지-분석)를 따른다. Firebase JSON은 root가 별도로 안전하게 설치하고 `jachwi`가 읽을 수 있어야 한다. 파일이 없으면 배포가 시작되지 않는다. 긴급 알림 중단은 기존처럼 `WEATHER_NOTIFICATION_ENABLED=false`를 `app.env`에 설정하고 재시작하며, 정상화 후 해당 override를 제거한다.
 
 AWS 자격증명은 EC2 인스턴스 역할을 사용한다. `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `PHOTO_STORAGE_ACCESS_KEY`, `PHOTO_STORAGE_SECRET_KEY`, 로컬 `PHOTO_STORAGE_ENDPOINT`를 운영 파일에 넣지 않는다. Firebase 경로는 유닛의 기존 값을 사용한다.
 
@@ -85,10 +85,10 @@ Flyway 파일, DB 스키마, 회원·매물·사진 데이터 구조는 변경�
 - `/actuator`는 외부에서 제공하지 않는다. health, info, Prometheus는 EC2 localhost에서 확인한다.
 - 해시 정적 파일은 1년 immutable, index/version/manifest는 재검증 캐시다. 경계 `.geojson.gz`는 Nginx `gzip_static`으로 제공하며, `.br` 파일도 산출물에 보존하지만 Brotli 모듈을 운영 필수 의존성으로 두지 않는다.
 
-후속 전환 순서:
+현재 운영은 HTTPS 전환과 Certbot 자동 갱신을 완료한 상태다. 아래는 재구성 시 참고할 최초 전환 순서다:
 
 1. EC2에서 bootstrap·환경 파일 준비·첫 배포를 수행하고, DNS 변경 전 `curl --resolve www.jachwi-sunbae.kr:80:52.79.123.0 http://www.jachwi-sunbae.kr/`로 HTTP 정적 파일을 확인한다. API는 같은 방식으로 API 호스트를 지정한다. 프론트 번들의 API 주소는 HTTPS이므로 전체 브라우저 기능 검증은 인증서 발급 후 수행한다.
-2. DNS의 `www`, `api`를 신규 Elastic IP `52.79.123.0`의 A 레코드로 전환한다. 충돌하는 CNAME과 이전 서버를 가리키는 AAAA가 없는지 확인한다. 인스턴스의 현재 IP가 실제 고정 EIP인지도 후속 AWS 작업에서 확인한다.
+2. DNS의 `www`, `api`를 현재 운영 IP `52.79.123.0`의 A 레코드로 전환한다. 충돌하는 CNAME과 이전 서버를 가리키는 AAAA가 없는지 확인한다. 재구성 시 IP가 고정 EIP로 유지되는지도 확인한다.
 3. 두 도메인이 새 서버를 가리키고 외부 80 포트에 접근할 수 있을 때 Certbot을 설치·실행한다. AL2023 저장소에 패키지가 없는 오래된 이미지라면 OS 업데이트 계획을 먼저 확인한다.
 
    ```bash
@@ -113,26 +113,26 @@ Certbot이 인증서를 발급한 뒤 SSL·리다이렉트 블록을 설정한�
 - 배포 권한은 `contents: read`, `id-token: write`다. GitHub Environment는 사용하지 않아 OIDC `sub`가 main ref 형식으로 유지된다.
 - GitHub 태그·Release를 자동 생성하는 기존 job은 제거했다. 같은 제품 버전의 운영 수정도 커밋 SHA로 배포할 수 있다. 태그 운영은 [버전 관리](../../../docs/convention/versioning.md)를 따른다.
 
-| GitHub Variable         | 값                                         |
-| ----------------------- | ------------------------------------------ |
-| `AWS_ROLE_ARN`          | 후속 생성할 OIDC 배포 역할 ARN (필수)      |
-| `AWS_REGION`            | `ap-northeast-2`                           |
-| `EC2_INSTANCE_ID`       | `i-00df53f6351bef06b`                      |
-| `S3_BUCKET`             | `jachwi-sunbae-prod-370478231524`          |
-| `API_BASE_URL`          | `https://api.jachwi-sunbae.kr`             |
-| `NAVER_MAP_CLIENT_ID`   | 기존 운영 Naver Maps 공개 Client ID (필수) |
-| `POSTHOG_PROJECT_TOKEN` | 기존 PostHog 공개 프로젝트 토큰 (필수)     |
-| `POSTHOG_HOST`          | `https://us.i.posthog.com`                 |
+| GitHub Variable         | 값                                                                       |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `AWS_ROLE_ARN`          | `arn:aws:iam::370478231524:role/jachwi-sunbae-github-deploy-role` (필수) |
+| `AWS_REGION`            | `ap-northeast-2`                                                         |
+| `EC2_INSTANCE_ID`       | `i-00df53f6351bef06b`                                                    |
+| `S3_BUCKET`             | `jachwi-sunbae-prod-370478231524`                                        |
+| `API_BASE_URL`          | `https://api.jachwi-sunbae.kr`                                           |
+| `NAVER_MAP_CLIENT_ID`   | 기존 운영 Naver Maps 공개 Client ID (필수)                               |
+| `POSTHOG_PROJECT_TOKEN` | 기존 PostHog 공개 프로젝트 토큰 (필수)                                   |
+| `POSTHOG_HOST`          | `https://us.i.posthog.com`                                               |
 
 `MAP_PROVIDER_MODE=naver`, `ENABLE_MSW=false`는 워크플로에서 고정한다. 운영 빌드는 필수 공개 ID가 비면 실패하며 PR 빌드만 명시적인 테스트 ID를 허용한다. 로컬 검증용 ID로 만든 산출물은 배포하지 않는다. 대상 계정·리전·인스턴스·버킷은 이번 이전 값과 일치하는지 검사한다. 나중에 대상을 바꾸려면 변수와 배포 스크립트의 기본값·검증을 같이 수정한다.
 
 ## OIDC와 EC2 IAM 권한
 
-후속 AWS 작업에서 GitHub OIDC 공급자를 등록하고 [신뢰 정책](../../../deploy/iam/github-trust.json), [배포 정책](../../../deploy/iam/github-deploy-policy.json)을 적용한다. 신뢰 조건은 다음과 같다.
+[신뢰 정책](../../../deploy/iam/github-trust.json)은 운영자가 제공한 현재 `jachwi-sunbae-github-deploy-role`의 전체 Trust Policy와 동기화했다. 첫 배포는 이름만 포함한 Subject가 실제 토큰과 달라 실패했으며, 조직 ID `66992148`과 저장소 ID `1321029983`을 포함한 아래 조건으로 AWS 정책을 수정한 뒤 자동 배포에 성공했다. 이번 작업은 저장소 사본만 수정하며 정상 적용된 실제 IAM 정책은 변경하지 않는다. `StringEquals`로 audience와 Subject를 정확히 제한하고 와일드카드로 확대하지 않는다.
 
 ```text
 aud = sts.amazonaws.com
-sub = repo:woowacourse-teams/2026-jachwi-sunbae:ref:refs/heads/main
+sub = repo:woowacourse-teams@66992148/2026-jachwi-sunbae@1321029983:ref:refs/heads/main
 ```
 
 OIDC 역할의 권한:
@@ -143,9 +143,9 @@ OIDC 역할의 권한:
 | `ssm:SendCommand`                         | `arn:aws:ssm:ap-northeast-2::document/AWS-RunShellScript` 및 대상 EC2 인스턴스 ARN |
 | `ssm:GetCommandInvocation`                | `*` (해당 API는 리소스 단위 제한을 지원하지 않음)                                  |
 
-GitHub 역할에는 사진 prefix, DB, Firebase 비밀값 접근 권한이 필요하지 않다. `SendCommand`는 대상 EC2에서 root 명령을 실행할 수 있는 강한 권한이므로 main 보호 규칙과 workflow 변경 리뷰가 경계다.
+[배포 권한 예시](../../../deploy/iam/github-deploy-policy.json)의 직접 API 권한에는 사진 prefix, DB, Firebase 비밀값 접근이 필요하지 않다. 다만 `SendCommand`는 지정 EC2에서 root 명령을 실행할 수 있어 서버 비밀 파일과 EC2 Role 권한에도 간접 접근할 수 있는 강한 권한이다. 2026-12-09 현재 main 브랜치 보호는 미설정이다. Write 권한을 필요한 담당자에게만 부여하고 정기 검토하며, workflow·IAM·배포 스크립트 변경을 PR에서 검토한다. 자동 보호가 설정된 것으로 오해하지 말고 [브랜치 규칙](../../../docs/convention/branch-and-commit.md)을 따른다.
 
-EC2 인스턴스 역할은 별도로 준비한다.
+운영 EC2 인스턴스 역할의 필요한 권한은 다음과 같다. GitHub OIDC 역할과 구분한다.
 
 - SSM 관리 노드 통신: `AmazonSSMManagedInstanceCore`에 해당하는 권한, SSM Agent 실행, 외부 HTTPS 또는 필요한 VPC endpoint 연결.
 - 배포 다운로드: `s3:GetObject`를 `.../deploy/*`에만 허용한다.
@@ -154,7 +154,7 @@ EC2 인스턴스 역할은 별도로 준비한다.
 - 기존 관리자 CloudWatch 조회를 사용하는 경우 해당 로그 그룹의 조회 권한을 보존한다. 새 EC2 로그는 로컬 파일에 기록되며 CloudWatch 수집은 별도 Agent 설정이 필요하다.
 - S3가 고객 관리 KMS 키를 사용하면 업로드 역할의 `kms:GenerateDataKey`/`kms:Decrypt`와 EC2 다운로드 역할의 `kms:Decrypt`를 해당 키에 추가한다. SSE-S3에는 필요 없다.
 
-AWS access key/secret key를 GitHub에 저장하지 않는다. 이 저장소의 JSON은 정책 초안이며 역할을 생성하거나 적용하지 않는다.
+AWS access key/secret key를 GitHub에 저장하지 않는다. 신뢰 JSON은 제공받은 실제 정책과 일치하며 배포 권한 JSON은 범위를 검토하기 위한 예시다. 파일 수정으로 실제 역할을 생성하거나 정책을 적용하지 않는다.
 
 ## 배포와 복구
 
@@ -179,12 +179,17 @@ sudo /opt/jachwi-sunbae/bin/deploy-release.sh <40자리-commit-sha>
 
 재시작 중 API에는 짧은 중단이 있다. 링크 전환은 원자적이지만 서버 프로세스와 브라우저 요청 전체의 무중단을 보장하지 않는다. 이전 해시 자산은 열린 탭의 지연 로딩을 위해 새 릴리스에도 보존한다. 릴리스와 누적 자산은 자동 삭제하지 않으므로 디스크 사용량을 감시하고 현재·복구 대상과 브라우저 캐시 수명을 고려해 수동 정리한다.
 
-## 후속 AWS 작업 순서
+## 정기 운영 점검과 재구성 체크리스트
 
-1. 새 RDS에 기존 데이터·Flyway 이력·문자셋을 확인하고 전용 앱 DB 계정을 준비한다. 마스터 계정으로 앱을 실행하지 않는다. 사진 객체는 DB가 참조하는 key와 새 prefix가 맞도록 이전 여부를 확인한다.
-2. EC2 역할, GitHub OIDC 역할과 위 정책, S3 비공개 접근·암호화를 설정한다. 기존 Bedrock·CloudWatch 연동 권한도 확인한다.
-3. EC2 보안 그룹에 80/443을 열고 8080을 열지 않는다. RDS 3306은 앱 EC2 보안 그룹에서만 허용한다. SSM·S3·외부 API의 outbound 연결을 확인한다.
-4. EC2 bootstrap, 기존 비밀값·Firebase 인증 파일 설치, 파일 소유권을 확인한다. 앱의 새 RDS 접속으로 마이그레이션이 실행될 수 있으므로 먼저 DB 백업·이력을 검토한다.
-5. GitHub Variables를 등록하고 `main` 보호 규칙과 기본 브랜치 전환을 별도 진행한다. 이 코드 작업에서는 저장소 설정·브랜치 삭제를 하지 않는다. 기존 AWS 파이프라인의 트리거도 별도 중지해 이중 배포를 방지한다.
-6. 승인된 실제 배포 시 main 병합으로 첫 배포를 진행한다. DNS 전환과 Certbot 발급·갱신을 수행하고 운영 기능을 확인한다.
-7. 프로세스/디스크/메모리/로그 감시, 인증서 갱신, DB 백업, 수동 롤백을 확인한 뒤 이전 인프라 정리를 별도 진행한다.
+신규 운영 전환과 기능 검증은 운영자가 완료했다. 아래 항목은 지속 관리 및 장애 복구 시의 확인 절차이며, 이번 저장소 정리에서 AWS 설정을 재검증하거나 변경했다는 뜻은 아니다.
+
+1. RDS 자동 백업 보존 기간·최근 성공 시각·복원 가능 시각과 복원 훈련 결과를 확인한다. [백업·복원](database-migrations.md#rds-백업과-복원) 절차에 따라 데이터·Flyway 이력·전용 DB 계정을 검증한다.
+2. EC2 Role과 OIDC Role을 구분하고 사진·배포 prefix 권한, SSM 통신, S3 비공개 설정과 암호화를 확인한다. 환경 파일·Firebase JSON의 경로와 권한을 보존한다.
+3. Nginx 80/443, loopback 8080, RDS 3306의 EC2 보안 그룹 제한과 외부 API 연결을 점검한다.
+4. `sudo systemctl status jachwi-sunbae nginx`, `sudo journalctl -u jachwi-sunbae -n 200 --no-pager`, `/var/log/jachwi-sunbae`, Nginx 로그로 상태를 확인한다. 비밀값과 개인 정보는 이슈에 붙이지 않는다.
+5. `sudo certbot certificates`, `systemctl list-timers --all`, `sudo journalctl -u certbot-renew.service`로 만료일·갱신 예약·최근 결과를 확인한다. 승인된 점검에서 `sudo certbot renew --dry-run`과 Nginx reload 연동을 검증한다. 재구성 시 실제 설치된 timer 이름을 확인하고 HTTP-01용 80 포트를 유지한다.
+6. S3 `deploy/{sha}/`의 JAR·frontend 두 산출물과 EC2의 현재·이전 `.healthy` 릴리스를 함께 관리한다. Lifecycle/수동 정리 전에 복구 대상 SHA를 보존하고 사진 prefix는 정리 대상에서 제외한다. 자동 정리 정책이 적용됐다고 가정하지 않는다.
+7. main 병합은 운영 배포를 발생시킨다. 실패 시 [롤백](rollback.md)을 확인하고, 새 DB 마이그레이션은 이전 JAR 호환성과 백업을 먼저 검토한다.
+8. 기존 공유 AWS 리소스 정리는 별도 작업이다. 삭제 증빙이 없는 리소스를 삭제 완료로 기록하지 않는다. CloudWatch 수집·경보와 백업 보존 기간 등 미확인 운영 설정은 담당자가 확인 결과를 남긴다.
+
+현재 main의 운영 Release는 성공했지만, 별도 [Storybook Pages 실행](https://github.com/woowacourse-teams/2026-jachwi-sunbae/actions/runs/48058865407)은 `github-pages` 환경 보호 규칙이 main을 허용하지 않아 배포를 거부했다. 운영 배포와 구분하며 GitHub Pages의 허용 브랜치 설정은 담당자가 별도로 검토한다. 이번 정리에서 환경 보호 규칙이나 workflow 실행 조건은 변경하지 않는다.

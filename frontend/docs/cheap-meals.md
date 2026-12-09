@@ -65,7 +65,7 @@ UT 진행자가 참가자마다 `?ut_session_id=UT01-P01` 링크를 한 번 열�
 - 카테고리별 관심은 `cheap_meal_category_selected`와 `cheap_meal_detail_viewed`의 `category`로 나눈다.
 - 기능 진입률은 자연 유입률이 아니라 식비 절약 과제를 줬을 때 기능을 발견한 비율이다. 한 끼 탐색 완료 여부, 선택 이유, 재방문 의향은 진행자가 직접 기록한다.
 
-PostHog 프로젝트 토큰은 레포에 두지 않고 배포 빌드 환경변수로 넣는다([배포 문서](deployment.md#환경변수는-빌드-타임에-박힌다)). 로컬에서 실제 전송을 확인하려면 `.env.local`에 `POSTHOG_PROJECT_TOKEN`과 `POSTHOG_HOST`를 넣는다. 이때 이벤트는 `environment=development`로 구분된다. 인사이트와 대시보드를 만드는 개인 API 키는 프로젝트 토큰과 다르며 레포나 문서에 넣지 않는다.
+PostHog 프로젝트 토큰은 레포에 두지 않고 배포 빌드 환경변수로 넣는다([배포 문서](deployment.md#빌드와-공개-설정)). 로컬에서 실제 전송을 확인하려면 `.env.local`에 `POSTHOG_PROJECT_TOKEN`과 `POSTHOG_HOST`를 넣는다. 이때 이벤트는 `environment=development`로 구분된다. 인사이트와 대시보드를 만드는 개인 API 키는 프로젝트 토큰과 다르며 레포나 문서에 넣지 않는다.
 
 ## 이식 기준
 
@@ -75,12 +75,12 @@ PostHog 프로젝트 토큰은 레포에 두지 않고 배포 빌드 환경변�
 
 ## 로컬 실행과 검사
 
-Node 버전은 `frontend/.nvmrc`의 22.23.1이다. [프론트엔드 실행 안내](../README.md#dev-api-연동-확인)에 따라 의존성과 기존 지도 공개 Client ID를 준비한다. 이미 있는 `.env.local`을 덮어쓰지 않는다.
+Node 버전은 `frontend/.nvmrc`의 22.23.1이다. [프론트엔드 실행 안내](../README.md#로컬-api-연동-확인)에 따라 의존성과 기존 지도 공개 Client ID를 준비한다. 이미 있는 `.env.local`을 덮어쓰지 않는다.
 
 ```bash
 cd frontend
 npm ci
-ENABLE_MSW=false MAP_PROVIDER_MODE=naver DEV_API_PROXY_TARGET=https://dev-api.jachwi-sunbae.kr npm run dev
+ENABLE_MSW=false MAP_PROVIDER_MODE=naver DEV_API_PROXY_TARGET=http://localhost:8080 npm run dev
 ```
 
 네이버 지도 Application에 현재 로컬 호스트가 허용돼 있어야 한다. 개발 서버 프록시는 기존 구현을 사용하며 TLS 검증과 인증 쿠키 보안 속성을 변경하지 않는다. 키·쿠키·토큰을 Git 또는 검증 기록에 넣지 않는다.

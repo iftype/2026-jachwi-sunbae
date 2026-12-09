@@ -1,5 +1,7 @@
 # 생활권 탐색·상세 경로 MSW
 
+이 문서의 초기 전국 경계 검증·dev 서버 오류·CDN 업로드 설명은 당시 검증 이력이다. 현재 운영은 전체 정적 산출물을 EC2에 배포하고 Nginx `gzip_static`으로 제공한다. 현재 기준은 [배포 문서](deployment.md#패키징과-정적-파일)를 따른다.
+
 2026-10-13 `develop`에 머지된 [탐색 PR #358](https://github.com/woowacourse-teams/2026-jachwi-sunbae/pull/358), [코드 응답 PR #359](https://github.com/woowacourse-teams/2026-jachwi-sunbae/pull/359), [경로 PR #360](https://github.com/woowacourse-teams/2026-jachwi-sunbae/pull/360)의 계약을 사용하는 로컬 시안입니다. 탐색과 상세 경로는 로그인 없이 요청합니다.
 
 `npm run dev:mock`은 기존처럼 전체 MSW 시안입니다. `USE_REAL_COMMUTE_API=true npm run dev:mock`은 통근 조회만 MSW를 우회해 실제 API로 보내고 나머지 기능은 목 데이터를 유지합니다. `DEV_API_PROXY_TARGET`이 설정되어 있으면 개발 프록시로 전달합니다. 실제 통근 요청 실패 시 샘플로 자동 대체하지 않습니다. `npm run dev`에서는 모든 API를 실제 서버로 요청합니다.

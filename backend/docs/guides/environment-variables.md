@@ -76,7 +76,7 @@ AWS S3는 EC2 instance role로 접근하므로 `PHOTO_STORAGE_ENDPOINT`, `PHOTO_
 백엔드는 동네 찾기와 동네 검색의 건물명 검색에만 네이버 API를 사용한다. Client Secret은 백엔드 환경변수에만 둔다.
 
 `src/main/resources/db/migration/V1__initial_schema.sql`은 기존 스키마와 시스템 체크 항목을 고정한 최초 마이그레이션이다.
-백엔드 기동 시 Flyway가 아직 적용하지 않은 버전을 실행한다. 현재 목록은 V1–V5이며 새 변경은 적용 이력과 다른 브랜치의 버전을 확인한 뒤 미사용 버전으로 추가한다.
+백엔드 기동 시 Flyway가 아직 적용하지 않은 버전을 실행한다. 최신 목록은 `src/main/resources/db/migration`에서 확인하며 새 변경은 적용 이력과 다른 브랜치의 버전을 확인한 뒤 미사용 버전으로 추가한다.
 `docker/mysql/init/003-bus-stops-sample.sql`, `004-good-price-stores-sample.sql`, `005-cctvs-sample.sql`은 로컬 샘플이며 애플리케이션 JAR에 포함하지 않는다.
 `local` 프로필에서는 Flyway 실행 후 각 테이블이 비어 있을 때만 자동 적재한다. 작업 디렉터리는 `backend`여야 한다.
 `prod` 프로필에서는 이 샘플 적재를 실행하지 않는다.
@@ -130,3 +130,32 @@ Apple은 웹·네이티브 모두 연결할 때 인가 코드를 교환해 받�
 `POSTHOG_PERSONAL_API_KEY`는 관리자 페이지에서 PostHog 오류 이벤트를 조회하기 위한 서버 전용 개인 API 키다. PostHog 프로젝트 `579863`의 Query 읽기 권한이 필요하며, 이벤트 수집용 프로젝트 토큰과 구분한다.
 
 운영에서는 `/etc/jachwi-sunbae/app.env`를 통해 주입한다. 프론트엔드 환경변수나 공개 설정에는 포함하지 않는다. 값이 비어 있으면 조회 API는 `503 ADMIN_POSTHOG_NOT_CONFIGURED`를 반환한다. 자세한 설정은 [운영 관리자의 조회용 API 키 설정](../operations/admin.md#조회용-api-키-설정)을 따른다.
+
+## Bedrock 매물 이미지 분석
+
+| 구분                  | 값                                                                                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------- |
+| 코드 기본 모델        | `application.yml`의 `global.anthropic.claude-sonnet-5-5` (이번 작업에서 변경하지 않음)             |
+| 현재 운영 모델        | Claude Sonnet 4.6, `global.anthropic.claude-sonnet-4-6`                                            |
+| 운영 override         | `/etc/jachwi-sunbae/app.env`의 `PROPERTY_AI_BEDROCK_MODELID`                                       |
+| 호출 리전             | `ap-northeast-2` (`PROPERTY_AI_BEDROCK_REGION`으로 재정의 가능)                                    |
+| Inference Profile ARN | `arn:aws:bedrock:ap-northeast-2:370478231524:inference-profile/global.anthropic.claude-sonnet-4-6` |
+| 인증                  | EC2 Instance Role, 장기 AWS Access Key를 환경 파일에 저장하지 않음                                 |
+
+현재 운영 환경변수 예시는 다음과 같다. Spring Boot의 `property.ai.bedrock.model-id`에 대응하는 환경변수는 하이픈을 제거한 `PROPERTY_AI_BEDROCK_MODELID`다.
+
+```dotenv
+PROPERTY_AI_BEDROCK_MODELID=global.anthropic.claude-sonnet-4-6
+```
+
+신규 개인 AWS 계정에서는 Sonnet 5.5의 모델 접근 제한으로 호출에 실패했다. 운영자는 Sonnet 4.6으로 변경한 뒤 실제 EC2 역할의 이미지 분석과 사용자 화면의 AI 매물 자동입력 성공을 확인했다. override를 제거하면 코드 기본값으로 돌아가므로 운영 값을 보존한다. AI 프롬프트·API 계약·응답 구조·이미지 추출 로직은 변경하지 않는다. QA 도구의 별도 분석 모델 설정과도 구분한다.
+
+### 모델 변경과 최소 IAM 권한
+
+모델 변경은 별도 승인된 운영 작업이다. 계정별 모델 접근 가능 여부와 소스 리전에서 사용할 inference profile을 확인하고, EC2 역할로 검증한다. GitHub 배포 역할에 Bedrock 권한을 추가하지 않는다.
+
+1. 운영 담당자가 `aws bedrock get-inference-profile --region ap-northeast-2 --inference-profile-identifier global.anthropic.claude-sonnet-4-6`으로 대상 프로필·모델 ARN을 확인한다. 조회 성공만으로 이미지 호출 성공을 판단하지 않는다.
+2. 현재 코드는 비스트리밍 `Converse`를 사용하므로 EC2 역할의 `bedrock:InvokeModel`과 `bedrock:GetInferenceProfile`을 대상 리소스로 제한한다. 스트리밍·모델 목록·관리 권한과 `AmazonBedrockFullAccess`를 일괄 추가하지 않는다. [AWS 호출 권한 안내](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-prereq.html)를 따른다.
+3. `GetInferenceProfile`은 위의 정확한 profile ARN에 제한한다. `InvokeModel`은 profile ARN과 해당 모델의 소스 리전 foundation-model ARN, global foundation-model ARN에만 허용한다. foundation-model 권한에는 `bedrock:InferenceProfileArn` 조건으로 해당 profile 사용을 제한한다. [AWS global inference 권한 예시](https://docs.aws.amazon.com/bedrock/latest/userguide/global-cross-region-inference.html)의 요청 리전 `ap-northeast-2`와 global 평가의 `aws:RequestedRegion=unspecified` 조건을 구분하고, 실제 모델 ARN을 확인해 적용한다. SCP·permission boundary의 명시적 거부도 확인한다.
+4. 접근 제한을 IAM wildcard로 우회하려 하지 않는다. 모델 이용 조건·계정 접근·쿼터를 확인하고, 허용된 모델을 선택한다. 새 계정에서는 이전 계정의 성공 결과를 그대로 가정하지 않는다.
+5. 승인된 변경에서만 환경 파일·필요한 최소 정책을 갱신하고 서비스를 재시작한다. 비민감 이미지로 실제 추출 결과·오류율을 확인하고 실패하면 이전 운영 모델과 정책으로 복원한다. 이번 저장소 정리에서는 실제 호출·정책 변경·재시작을 수행하지 않는다.

@@ -11,12 +11,12 @@ PR마다 도는 화면 판정(`Check visual verdict`)은 데스크탑 Chromium�
 
 | 시각과 주체                              | 하는 일                                                                                                            | 남는 것                                                       |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| 월요일 0:00 KST, 팀 워크플로(schedule)   | develop 운영 빌드를 목 API와 지도 SDK 목으로 띄우고 흉내 값과 에뮬레이터 크롬, 앱 웹뷰를 잰다                      | 실행 요약, 아티팩트 `android-webview-calibration`             |
+| 월요일 0:00 KST, 팀 워크플로(schedule)   | main 운영 빌드를 목 API와 지도 SDK 목으로 띄우고 흉내 값과 에뮬레이터 크롬, 앱 웹뷰를 잰다                         | 실행 요약, 아티팩트 `android-webview-calibration`             |
 | 같은 실행, 판정                          | 이력과 견줘 이상을 의심하면 같은 러너에서 이전 커밋과 이번 커밋을 번갈아 다시 잰다. 확인된 것만 이슈 후보로 만든다 | `calibration-history` 브랜치의 `history.jsonl`, `issues.json` |
 | 같은 실행, 게시 dry-run                  | 후보마다 생성, 중복, 무시 갈래를 정해 보인다. 팀 워크플로는 이슈를 올리지 않는다                                   | 실행 요약의 "이슈 게시 계획(dry-run)"                         |
 | 실행 뒤, 소유자 환경(iftype의 gh 로그인) | `perf-issue.mjs --publish`로 팀 저장소에 iftype 명의 이슈를 올린다. 같은 키의 이슈가 있으면 올리지 않는다          | 팀 저장소 이슈(`[FE][Perf]`, `[FE][Fix]`)                     |
 
-schedule은 기본 브랜치(develop)의 워크플로 파일로 돌고, cron은 `0 15 * * 0`(UTC 일요일 15:00, 한국 월요일 0:00)이다. 에뮬레이터를 띄워 20분쯤 걸려 PR마다는 돌리지 않는다.
+schedule은 기본 브랜치(main)의 워크플로 파일로 돌고, cron은 `0 15 * * 0`(UTC 일요일 15:00, 한국 월요일 0:00)이다. 에뮬레이터를 띄워 20분쯤 걸려 PR마다는 돌리지 않는다.
 
 ## 측정 환경
 
@@ -69,10 +69,10 @@ secret `NAVER_MAP_CLIENT_ID`가 있는 주 1회와 수동 실행에서만 돈다
 - 표시: 이력이 비었으면 "첫 기록", 직전과 같은 커밋이면 "같은 커밋 재실행", 조건이 다르면 "조건 바뀜", 성공 3회 미만이면 "표본 부족"이다.
 - 멱등: 같은 실행 번호와 시도 번호를 다시 기록하면 줄을 더하지 않고 이미 있는 줄로 같은 비교를 낸다.
 
-| 이력 브랜치                | 쓰는 실행                                                          |
-| -------------------------- | ------------------------------------------------------------------ |
-| `calibration-history`      | 주 1회 실행(schedule), develop에서 `history=prod`를 고른 수동 실행 |
-| `calibration-history-test` | 그 밖의 수동 실행과 PR 브랜치 시험 실행                            |
+| 이력 브랜치                | 쓰는 실행                                                       |
+| -------------------------- | --------------------------------------------------------------- |
+| `calibration-history`      | 주 1회 실행(schedule), main에서 `history=prod`를 고른 수동 실행 |
+| `calibration-history-test` | 그 밖의 수동 실행과 PR 브랜치 시험 실행                         |
 
 이력 브랜치는 워크플로만 쓰고 손으로 고치지 않는다. 시험 실행은 운영 이력과 이슈 후보에 섞이지 않는다.
 
@@ -133,7 +133,7 @@ node .claude/skills/verify-jachwi/scripts/perf-issue.mjs --publish
 
 - 단위 테스트: `frontend/test/scripts/calibration-history.test.ts`(이력 비교), `frontend/test/scripts/calibration-judge.test.ts`(의심, 확인, 안정 키, 멱등, 이슈 형식, 게시 갈래).
 - 합성 장애 dry-run: 워크플로의 `Issue dry-run` 단계가 `fixtures/perf-issue-synthetic.json`과 `fixtures/perf-issue-existing-keys.json`으로 생성, 중복, 무시 갈래가 차례로 나오는지 보고, 다르면 실패한다.
-- 수동 실행: develop에 이 워크플로가 있으면 Actions에서 `Android WebView Calibration`을 `history=test`, `confirm=always`로 돌린다. 이력과 후보는 시험 이력 브랜치에만 남는다.
+- 수동 실행: main에 이 워크플로가 있으면 Actions에서 `Android WebView Calibration`을 `history=test`, `confirm=always`로 돌린다. 이력과 후보는 시험 이력 브랜치에만 남는다.
 
 ## 실행 기록
 

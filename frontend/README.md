@@ -42,9 +42,9 @@ npm run dev
 
 로컬 개발에서는 본 방 기록 지도의 빈 곳을 클릭하면 매물 등록 메뉴가 열립니다. ‘여기에 매물 등록’을 눌러 체크리스트 확인용 매물을 만들 수 있습니다. 이 데모 지도 클릭 기능은 프로덕션 빌드에서는 꺼져 있습니다.
 
-`npm run dev`는 실제 백엔드 API에 연결합니다. 백엔드 없이 UI fixture만 확인할 때에만 `npm run dev:mock`을 사용합니다. dev 배포에서 fixture가 꼭 필요한 경우에는 CodePipeline 빌드 환경변수에 `ENABLE_MSW=true`를 지정할 수 있으며, 운영에서는 이 값을 사용하지 않습니다.
+`npm run dev`는 실제 백엔드 API에 연결합니다. 백엔드 없이 UI fixture만 확인할 때에만 `npm run dev:mock`을 사용합니다. 별도 dev 배포는 없으며 운영 GitHub Actions는 `ENABLE_MSW=false`를 고정합니다.
 
-목(MSW)은 배포된 dev 백엔드와 같은 필드만 내려줘야 합니다. 목이 계약보다 넉넉하면 화면이 실제로는 없는 필드를 읽어도 목 뒤에서는 드러나지 않습니다. `test/app/mocks/contractShape.test.ts`가 응답별 필드 집합을 정확히 비교해 이를 막으므로, API 계약이 바뀌면 그 표를 먼저 고치고 목을 맞춥니다.
+목(MSW)은 현재 백엔드 API 계약과 같은 필드만 내려줘야 합니다. 목이 계약보다 넉넉하면 화면이 실제로는 없는 필드를 읽어도 목 뒤에서는 드러나지 않습니다. `test/app/mocks/contractShape.test.ts`가 응답별 필드 집합을 정확히 비교해 이를 막으므로, API 계약이 바뀌면 그 표를 먼저 고치고 목을 맞춥니다.
 
 ## 지도 주변 시설 조회
 
@@ -52,21 +52,21 @@ npm run dev
 
 ## 공개 빌드 설정
 
-### dev API 연동 확인
+### 로컬 API 연동 확인
 
-로컬에서 dev 백엔드를 사용할 때는 `.env.local`에 아래 값을 설정하고 개발 서버를 다시 실행합니다.
+[로컬 백엔드](../backend/docs/guides/local-development.md)를 실행한 뒤 `.env.local`에 아래 값을 설정하고 개발 서버를 다시 실행합니다.
 
 ```dotenv
-API_BASE_URL=https://dev-api.jachwi-sunbae.kr
-DEV_API_PROXY_TARGET=https://dev-api.jachwi-sunbae.kr
+API_BASE_URL=http://localhost:8080
+DEV_API_PROXY_TARGET=http://localhost:8080
 ENABLE_MSW=false
 ```
 
-dev API는 localhost Origin을 허용하지 않으므로 로컬에서는 `http://localhost:3000/api`를 개발 서버가 dev API로 중계합니다. 중계 시 브라우저의 Origin 헤더만 제거하고 인증 헤더는 유지합니다. 개발 서버 프록시는 `/api`에만 적용하고 TLS 인증서 검증은 유지합니다. `DEV_API_PROXY_TARGET`은 배포 빌드에서 무시됩니다. 배포에서는 `API_BASE_URL`과 `ENABLE_MSW=false`로 재빌드해 서버를 직접 호출합니다. `npm run dev:mock`은 프록시 없이 테스트 데이터를 사용합니다.
+별도 dev 서버는 없습니다. 로컬에서는 `http://localhost:3000/api`를 개발 서버가 로컬 API로 중계합니다. 중계 시 브라우저의 Origin 헤더만 제거하고 인증 헤더는 유지합니다. 개발 서버 프록시는 `/api`에만 적용하고 TLS 인증서 검증은 유지합니다. `DEV_API_PROXY_TARGET`은 배포 빌드에서 무시됩니다. 배포에서는 `API_BASE_URL`과 `ENABLE_MSW=false`로 재빌드해 서버를 직접 호출합니다. `npm run dev:mock`은 프록시 없이 테스트 데이터를 사용합니다.
 
 프록시를 쓰면 API 주소가 개발 서버 자신이 되므로, 3000번을 다른 프로그램이 쓰고 있으면 개발 서버가 뜨지 않습니다(`EADDRINUSE`). 이때는 `PORT=3001 npm run dev`처럼 포트를 옮기면 프록시 주소도 함께 따라갑니다. 포트를 옮기지 않은 채 다른 앱이 3000번을 잡고 있으면 API 호출이 그 앱의 HTML을 받아 "요청을 처리하지 못했습니다"로 끝나므로, 먼저 `lsof -i :3000`으로 누가 쓰고 있는지 확인합니다.
 
-API 변경 작업 전에는 [실행 리비전](https://dev-api.jachwi-sunbae.kr/actuator/info)과 [배포된 Swagger](https://dev-api.jachwi-sunbae.kr/v3/api-docs)를 함께 확인합니다. Git 커밋 날짜만으로 배포 여부를 판단하지 않습니다.
+API 변경 작업 전에는 로컬 체크아웃의 커밋과 [실행한 Swagger](http://localhost:8080/v3/api-docs)를 함께 확인합니다. Git 커밋 날짜만으로 배포 여부를 판단하지 않습니다.
 
 - 부가정보는 `GET /api/properties/{id}`로 조회하고 `PUT /api/properties/{id}`로 저장합니다. 전체 교체이므로 기본정보 수정 시에도 기존 입주일·관리비·방문일정·방 옵션·공과금을 보존합니다.
 - `/api/properties/{id}/memo`는 하나의 자유 메모를 GET으로 조회하고 PUT으로 교체하거나 생성합니다.
@@ -154,10 +154,11 @@ npm run storybook
 npm run storybook:build
 ```
 
-`develop`에 반영된 Storybook은 GitHub Pages에서 팀 공용으로 확인할 수 있습니다.
+`main`에 반영된 Storybook은 GitHub Pages에서 팀 공용으로 확인할 수 있습니다.
 
 - [Storybook 미리보기](https://woowacourse-teams.github.io/2026-jachwi-sunbae/)
-- `.github/workflows/storybook-pages.yml`이 `develop` push마다 정적 Storybook을 빌드하고 배포합니다.
+- `.github/workflows/storybook-pages.yml`이 `main` push마다 정적 Storybook을 빌드하고 배포합니다.
+- 2026-12-09 최신 main의 Storybook 빌드는 성공했지만 `github-pages` 환경 보호 규칙이 main 배포를 거부했습니다([실행 결과](https://github.com/woowacourse-teams/2026-jachwi-sunbae/actions/runs/48058865407)). 환경의 허용 브랜치 설정은 운영 담당자가 별도로 확인해야 하며 이번 정리에서 변경하지 않았습니다.
 
 Storybook에서는 구현 내부가 아니라 기본·로딩·에러·빈 상태처럼 사용자가 보는 상태를 확인합니다. 지도 SDK처럼 외부 환경에 의존하는 화면은 Storybook 대상에서 제외하고 별도 통합·E2E 테스트로 다룹니다.
 

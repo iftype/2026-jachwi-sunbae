@@ -126,4 +126,4 @@ auth_status는 발생 당시 로컬 인증 세션 상태를 나타내는 이벤�
 
 테스트는 `test/`에서 구현과 같은 디렉터리 구조를 따른다. SDK 큐·초기화 실패·전송 예외, 익명 방문·식별·로그아웃 공통 속성 복원, 플랫폼 분류, 매물 생성 성공/실패를 검증한다. React 연동은 최초 effect 이벤트, StrictMode, 지연된 설정 활성화까지 검증한다.
 
-수정 후 `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`를 실행한다. dev 배포 후에는 `environment=development`로 비로그인 방문 → 로그인 → 매물 생성 → 로그아웃 → 재방문의 실제 수신을 확인한다. 로컬 자동화 테스트만으로 실제 PostHog 수신 완료를 선언하지 않는다.
+수정 후 `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`를 실행한다. 로컬 개발 확인 시에는 `environment=development`로 비로그인 방문 → 로그인 → 매물 생성 → 로그아웃 → 재방문의 실제 수신을 확인한다. 로컬 자동화 테스트만으로 실제 PostHog 수신 완료를 선언하지 않는다.

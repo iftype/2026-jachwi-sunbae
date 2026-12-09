@@ -1,5 +1,7 @@
 # 생활 날씨 카드
 
+현재 별도 dev 서버는 없다. 아래 개발 기능은 로컬 백엔드로 확인하며, 과거 dev 환경의 동작 기록과 현재 운영을 구분한다.
+
 마이 화면의 생활 날씨 카드와 알림 받기 토글이다. 토글은 생활 날씨와 배달 할인 알림을 함께 켜고 끄는 공통 알림 설정이다([알림 명세](../../docs/product/specs/notifications.md)). 날씨 조회·알림 위치·수신 동의는 서버 API([PR #432](https://github.com/woowacourse-teams/2026-jachwi-sunbae/pull/432))를 쓰고, 앱 푸시 기기는 기존 모바일 2.1.1(8) 브리지로 등록한다. 실제 Dev·Prod 수신은 별도 검증이 필요하다.
 
 - 작업 이슈: [#447](https://github.com/woowacourse-teams/2026-jachwi-sunbae/issues/447) (시연 화면 [#441](https://github.com/woowacourse-teams/2026-jachwi-sunbae/issues/441)에서 이어짐)
@@ -11,7 +13,7 @@
 cd frontend
 npm ci
 # 개발 서버 API로 확인
-DEV_API_PROXY_TARGET=https://dev-api.jachwi-sunbae.kr npm run dev
+DEV_API_PROXY_TARGET=http://localhost:8080 npm run dev
 # 서버 없이 MSW 목으로 확인
 npm run dev:mock
 ```
