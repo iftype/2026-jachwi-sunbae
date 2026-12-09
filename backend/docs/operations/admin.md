@@ -125,7 +125,9 @@ Logs Insights 결과의 `member_id`는 API의 nullable `memberId`로 매핑한�
 7. `ADMIN_LOG_QUERY_FAILED`, `ADMIN_LOG_QUERY_CANCELLED`, `ADMIN_LOG_QUERY_TIMEOUT`이면 콘솔에서 상태를 확인하고 기간을 줄여 조회한다. `ADMIN_LOG_UNAVAILABLE`이면 기본 자격 증명 체인, 네트워크와 CloudWatch 서비스 상태를 점검한다. AWS 오류 원문은 클라이언트나 관리자 요청 로그로 전달하지 않는다.
 8. 조회가 완료됐지만 비어 있으면 환경·기간·로그 수집 지연을 확인한다. 스택 없음은 조회 실패와 다르며, 실제 로그에 예외가 기록됐는지 확인한다.
 
-### 실제 dev 검증 절차
+### 과거 dev 검증 절차 (이력 보존)
+
+아래는 2026-11-11 당시 절차다. 현재 별도 dev 서버는 없다. 신규 운영 계정의 CloudWatch 수집·조회 권한은 별도 확인해야 하며 현재 상태 확인은 prod의 읽기 전용 조회와 EC2 내부 로그를 사용한다. 운영 장애 주입이나 권한 변경으로 검증하지 않는다.
 
 1. dev 배포 후 EC2의 기존 IAM Role과 두 로그 그룹 조회 권한을 확인한다. `aws sts get-caller-identity`는 코드가 실행되는 계정 확인용이며 실제 접속 코드나 키를 이슈에 남기지 않는다.
 2. `/admin`에서 기존 코드로 접속하고 통계·회원 조회·외부 모니터링 링크·로그아웃이 그대로 동작하는지 확인한다.

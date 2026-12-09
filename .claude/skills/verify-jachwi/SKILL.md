@@ -19,11 +19,11 @@ description: 자취선배 웹 프론트를 로컬에서 띄워 사용자처럼 �
 `.github/workflows/visual-verdict.yml`(잡 이름 `Check visual verdict`)이 PR마다 돈다. 숫자는 스크립트가 내고 LLM은 쓰지 않는다.
 
 1. `visual-scope.mjs --json`으로 범위를 정한다. 범위 밖이면 여기서 통과한다(1분 안).
-2. 전(develop과의 머지 기준 커밋)과 후(그 실행의 head 커밋)를 따로 꺼내 운영 빌드한다(`.github/actions/visual-verdict`). 두 빌드는 병렬이고 전 빌드는 커밋으로 캐시한다. 커밋을 더 올리면 그 커밋으로 다시 잰다.
+2. 전(main과의 머지 기준 커밋)과 후(그 실행의 head 커밋)를 따로 꺼내 운영 빌드한다(`.github/actions/visual-verdict`). 두 빌드는 병렬이고 전 빌드는 커밋으로 캐시한다. 커밋을 더 올리면 그 커밋으로 다시 잰다.
 3. `serve.mjs --api mock --delay 300`으로 띄우고, 네이버 지도 SDK 주소는 `map-sdk-stub.mjs`로 돌린다. 레포 시크릿에 지도 키가 없어서다. 목은 실제 SDK의 전송 크기만큼만 받고 `naver.maps`를 만들지 않으니 지도는 뜨지 않는다. 그래서 CI는 지도와 무관한 순간만 잰다(`screens.mjs`의 `moment`).
 4. `ci-verdict.mjs`가 영향 화면 중 `screens.mjs` 순서로 가장 앞선 하나를 `measure.mjs`(데스크탑, 보통 4G, CPU 4배, 전후 번갈아 각 5회)로 재고 `compare.mjs`로 같은 시각 전후를 붙인다. 결과(`verdict.md`, `runs.jsonl`, `shots`, `side`)는 아티팩트 `visual-verdict`로, 요약은 PR 댓글 `화면 판정 (CI 자동)` 하나로 올리고 실행마다 고친다.
-5. 화면 전부는 `visual-verdict-full.yml`만 잰다. 주 1회와 수동 실행(workflow_dispatch)으로 develop 대 develop을 돌려 순간이 정해진 화면 전부와 러너의 흩어짐을 본다. 같은 코드라 `같음`이어야 한다. PR 이벤트로는 돌지 않는다(라벨 없음).
-6. `Check visual verdict`는 develop 필수 검사다. 백엔드만, 문서만 바뀐 PR에도 결과가 남아야 해서 `visual-verdict.yml`에 paths 필터를 두지 않고, 범위 밖이면 잡 안에서 바로 성공한다. 잡 이름과 paths 필터 없음은 `frontend/test/scripts/visual-scope.test.ts`가 검사한다.
+5. 화면 전부는 `visual-verdict-full.yml`만 잰다. 주 1회와 수동 실행(workflow_dispatch)으로 main 대 main을 돌려 순간이 정해진 화면 전부와 러너의 흩어짐을 본다. 같은 코드라 `같음`이어야 한다. PR 이벤트로는 돌지 않는다(라벨 없음).
+6. `Check visual verdict`는 main 대상 PR 검사다. 현재 main 보호 규칙은 미설정이며 팀은 병합 전에 이 검사 결과를 확인한다. 백엔드만, 문서만 바뀐 PR에도 결과가 남아야 해서 `visual-verdict.yml`에 paths 필터를 두지 않고, 범위 밖이면 잡 안에서 바로 성공한다. 잡 이름과 paths 필터 없음은 `frontend/test/scripts/visual-scope.test.ts`가 검사한다.
 
 - 문턱: 차이가 `max(흩어짐 x 배수, 최소 차이)` 이하면 `같음`이다. CI는 배수 1, 최소 차이 0.1초다(워크플로 입력). CI에서 develop 대 develop을 5번 돌렸을 때 중앙값 차이는 0.03초 안, 흩어짐은 0.07초 안이었고, #784는 +0.27초로 나빠짐이었다. 측정 전 양쪽을 한 번씩 열어 버리는 데우기가 있다(없으면 첫 회차가 0.3~0.6초 튀었다). 로컬 기본은 배수 1, 최소 차이 0이다.
 - 경계면 더 재기: 차이의 크기가 문턱의 70%에서 130% 안이면 바로 판정하지 않고 전후 번갈아 5회 더(`--extra-runs`, 합계 10회씩) 재서 합친 회차로 흩어짐, 문턱, 판정을 다시 낸다. 더 재기는 한 번만 한다. 같은 빌드도 0.05초쯤 흔들려 문턱 근처 결과는 다시 재면 뒤집힐 수 있어서다(#808은 차이 0.105초로 문턱 0.10초를 0.005초 넘었다). PR 댓글과 `verdict.md`에 "경계라 N회 더 잼"과 처음 값, 합친 값이 함께 남는다. CI에서 한 번 여는 데 약 4.3초라 더 재면 약 45초가 늘고, 판정 잡 전체는 길어도 3분 30초 안이다.
@@ -65,7 +65,7 @@ MSW 목 데이터와 고정 응답 시간으로 운영 빌드를 띄워, 갈 수
 
 ```sh
 S=.claude/skills/verify-jachwi/scripts
-$S/build-variant.sh before upstream/develop 4301      # 비교할 커밋을 따로 꺼내 운영 빌드
+$S/build-variant.sh before origin/main 4301      # 비교할 커밋을 따로 꺼내 운영 빌드
 $S/build-variant.sh after HEAD 4302
 node $S/serve.mjs --dist "${TMPDIR:-/tmp}/verify-jachwi-variants/before/frontend/dist" --port 4301 --api mock --delay 300 &
 node $S/serve.mjs --dist "${TMPDIR:-/tmp}/verify-jachwi-variants/after/frontend/dist" --port 4302 --api mock --delay 300 &
@@ -83,7 +83,7 @@ node $S/compare.mjs qa/runs/verify-jachwi/<이름>/baseline-before qa/runs/verif
 ## 전후 판정(로컬)
 
 1. 사용자가 기다리는 순간을 먼저 정한다. 홈은 첫 매물 카드(`--moment card`), 다른 화면은 결과 목록처럼 사용자가 기다리는 요소의 CSS 선택자(`--selector`)다. 지도 배경, LCP는 보조 지표다. 지도 위 마커나 경계 도형은 아래 "지도 순간"으로 잰다.
-2. 위 `build-variant.sh`와 `serve.mjs`로 전과 후를 띄운다(전은 `upstream/develop`, 후는 PR 머리).
+2. 위 `build-variant.sh`와 `serve.mjs`로 전과 후를 띄운다(전은 `origin/main`, 후는 PR 머리).
 3. 잰다. 전후를 번갈아(전 후, 후 전, 전 후 ...) 각 3회 이상(기본 5회), 빈 캐시 첫 방문이다. 번갈아 재야 회선이나 CDN이 중간에 느려져도 양쪽에 같이 걸린다. `--order blocked`(전을 다 잰 뒤 후)는 흩어짐을 견주는 시험에만 쓴다. 회선 기본은 보통 4G(`fast4g`: 지연 70ms, 내려받기 9Mbps, CPU 4배)다.
 
    ```sh
@@ -118,12 +118,14 @@ node $S/compare.mjs qa/runs/verify-jachwi/<이름>/baseline-before qa/runs/verif
 
 ## API 모드: 기본은 mock
 
+현재 별도 dev 서버는 없다. 아래 dev API 모드와 Launch의 dev 명령은 이전 환경의 기능 설명이며 현재 실행하지 않는다. 검증은 mock 또는 도구가 지원하는 로컬/격리 대상으로 수행한다. 운영 API로 바꾸어 실행하지 않는다. 이번 정리는 가이드만 갱신하며 API 모드 스크립트의 동작은 변경하지 않는다.
+
 기능 검증의 기본 경로는 mock(MSW)이다. dev 서버에는 아무것도 남지 않고 전과 후가 같은 데이터를 받는다. 스크립트(`launch.sh`, `doctor.sh`, `serve.mjs`)는 옵션 없이 부르면 mock으로 돈다.
 
-| 모드 | 켜는 법 | 남는 것 |
-| --- | --- | --- |
-| mock(기본) | 옵션 없음 | 없음. `/api`를 레포의 MSW 핸들러가 답한다 |
-| dev API | `--api dev`와 환경 변수 `VERIFY_ALLOW_DEV_API=1`을 둘 다 | dev 서버에 익명 회원과 기록이 남는다 |
+| 모드       | 켜는 법                                                  | 남는 것                                   |
+| ---------- | -------------------------------------------------------- | ----------------------------------------- |
+| mock(기본) | 옵션 없음                                                | 없음. `/api`를 레포의 MSW 핸들러가 답한다 |
+| dev API    | `--api dev`와 환경 변수 `VERIFY_ALLOW_DEV_API=1`을 둘 다 | dev 서버에 익명 회원과 기록이 남는다      |
 
 - dev API 모드는 실제 서버 동작을 꼭 봐야 할 때만 쓴다(예: 백엔드 응답 모양, 인증, 저장 뒤 새로고침). 화면 흐름, 목록, 전후 판정은 mock으로 본다.
 - `--api dev`만 주거나 환경 변수만 주면 스크립트가 바로 실패하고 이유를 출력한다. 규칙은 `scripts/api-mode.mjs`에 한 곳이고 `frontend/test/scripts/api-mode.test.ts`가 고정한다.
@@ -193,7 +195,7 @@ npm run test:iphone -- checklist                    # 경로 하나만(파일 �
 - 경로마다 끝 상태를 사용자 눈으로(ARIA 이름, 보이는 글자) 확인하고 스크린샷을 남긴다. 끝나면 우리 출처의 콘솔 오류와 실패한 요청이 0인지 본다. 네이버 지도 SDK와 타일 같은 바깥 출처 오류는 판정에 넣지 않고 `problems.json` 첨부와 `바깥 출처 오류` 주석으로 남긴다.
 - 결과: `qa/runs/<iphone|desktop>/summary.md`(경로별 결과, 걸린 시간), `shots/`, `html/`(Playwright 리포트), `timing.json`.
 - 경로가 실패하면 경로를 약하게 고치지 않는다. 앱 버그일 수 있으니 실패와 원인을 적는다.
-- `.github/workflows/qa-iphone.yml`이 주 1회와 수동 실행(workflow_dispatch)으로 develop을 돈다. PR마다 돌지 않는다. 결과는 아티팩트 `qa-iphone`과 실행 요약이다.
+- `.github/workflows/qa-iphone.yml`이 주 1회와 수동 실행(workflow_dispatch)으로 main을 돈다. PR마다 돌지 않는다. 결과는 아티팩트 `qa-iphone`과 실행 요약이다.
 - 이 노트북에서 WebKit이 `libavif.so.16`을 못 찾으면(sudo 없음) `apt-get download libavif16 libgav1-1 libyuv0`로 받은 `.so`를 `~/.cache/ms-playwright/webkit-*/minibrowser-wpe/sys/lib/`에 풀어 둔다. CI는 `--with-deps`로 깐다.
 - 실제 iOS Safari와 다른 점은 각 기능 파일의 Gotchas에 있다. 요점: WebKit 엔진이지만 iOS 실기기가 아니고(주소창, 안전 영역, 키보드 높이 없음), 끌기는 마우스 포인터로 흉내 내며 핀치와 지도 끌기는 하지 않는다.
 
@@ -235,20 +237,20 @@ launch가 띄운 프로세스만 종료하고 상태 폴더를 지운다. 이름
 
 ## Helpers
 
-| 스크립트                    | 호출                                                                | 하는 일                                               |
-| --------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------- |
+| 스크립트                    | 호출                                                                | 하는 일                                              |
+| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------- |
 | `scripts/launch.sh [포트]`  | `.claude/skills/verify-jachwi/scripts/launch.sh 3217`               | 프론트를 mock(MSW)으로 띄우고 준비될 때까지 기다린다 |
-| `scripts/doctor.sh [포트]`  | 위와 같은 경로                                                      | 읽기 전용 점검                                        |
-| `scripts/cleanup.sh [포트]` | 위와 같은 경로                                                      | 우리가 띄운 서버만 종료                               |
-| `scripts/build-variant.sh`  | `build-variant.sh <이름> <ref> <포트>`                              | 비교할 커밋을 따로 꺼내 운영 빌드                     |
-| `scripts/serve.mjs`         | `node serve.mjs --dist <dist> --port <포트> --api mock --delay 300` | 빌드를 내보내고 `/api`를 목(고정 지연)으로 답함 |
-| `scripts/baseline.mjs`      | `node baseline.mjs --base <주소> --out <폴더>`                      | 주요 화면 기준 스크린샷(데스크탑, 휴대폰)             |
-| `scripts/compare.mjs`       | `node compare.mjs <전> <후> <출력>`                                 | 다른 픽셀 비율과 나란히 보기 그림                     |
-| `scripts/measure.mjs`       | `node measure.mjs --before <주소> --after <주소> ...`               | 사용자 순간을 전후로 재고 verdict.md 초안             |
-| `scripts/verdict.mjs`       | `node verdict.mjs <runs.jsonl>`                                     | 판정 다시 계산                                        |
-| `scripts/screens.mjs`       | (import)                                                            | 주요 화면, 라우트, 사용자 기준 순간, 우선순위         |
-| `scripts/map-sdk-stub.mjs`  | `node map-sdk-stub.mjs --port 4443`                                 | 키 없이 지도 SDK 자리를 같은 무게의 목으로 답함       |
-| `scripts/ci-verdict.mjs`    | `node ci-verdict.mjs --scope <json> --before <주소> --after <주소>` | CI 판정 묶음: 화면 고르기, 측정, 비교, PR 댓글        |
+| `scripts/doctor.sh [포트]`  | 위와 같은 경로                                                      | 읽기 전용 점검                                       |
+| `scripts/cleanup.sh [포트]` | 위와 같은 경로                                                      | 우리가 띄운 서버만 종료                              |
+| `scripts/build-variant.sh`  | `build-variant.sh <이름> <ref> <포트>`                              | 비교할 커밋을 따로 꺼내 운영 빌드                    |
+| `scripts/serve.mjs`         | `node serve.mjs --dist <dist> --port <포트> --api mock --delay 300` | 빌드를 내보내고 `/api`를 목(고정 지연)으로 답함      |
+| `scripts/baseline.mjs`      | `node baseline.mjs --base <주소> --out <폴더>`                      | 주요 화면 기준 스크린샷(데스크탑, 휴대폰)            |
+| `scripts/compare.mjs`       | `node compare.mjs <전> <후> <출력>`                                 | 다른 픽셀 비율과 나란히 보기 그림                    |
+| `scripts/measure.mjs`       | `node measure.mjs --before <주소> --after <주소> ...`               | 사용자 순간을 전후로 재고 verdict.md 초안            |
+| `scripts/verdict.mjs`       | `node verdict.mjs <runs.jsonl>`                                     | 판정 다시 계산                                       |
+| `scripts/screens.mjs`       | (import)                                                            | 주요 화면, 라우트, 사용자 기준 순간, 우선순위        |
+| `scripts/map-sdk-stub.mjs`  | `node map-sdk-stub.mjs --port 4443`                                 | 키 없이 지도 SDK 자리를 같은 무게의 목으로 답함      |
+| `scripts/ci-verdict.mjs`    | `node ci-verdict.mjs --scope <json> --before <주소> --after <주소>` | CI 판정 묶음: 화면 고르기, 측정, 비교, PR 댓글       |
 
 ## 유지
 

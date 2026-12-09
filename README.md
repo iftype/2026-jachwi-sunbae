@@ -41,6 +41,41 @@
 
 ## 시스템 아키텍처
 
+### 현재 운영 구성 (2026-12-09)
+
+개인 AWS 계정 `370478231524`, 서울 리전 `ap-northeast-2`의 단일 EC2에서 운영합니다. 별도 개발 서버와 성능 테스트 서버는 없습니다.
+
+```mermaid
+flowchart LR
+    User["웹 브라우저 / React Native 앱"] --> DNS["가비아 DNS"]
+    DNS --> Nginx
+    subgraph EC2["EC2 t4g.small · Amazon Linux 2023 ARM64"]
+        Nginx["Nginx · Let's Encrypt HTTPS"] --> Static["React 정적 파일"]
+        Nginx --> Spring["Spring Boot · Java 21 · systemd · 127.0.0.1:8080"]
+        Certbot["Certbot 자동 갱신"] --> Nginx
+    end
+    Spring --> RDS["RDS MySQL 8.4.13 · db.t4g.micro"]
+    Spring --> S3["비공개 S3 · 사진 / 배포 산출물"]
+    Spring --> Bedrock["Bedrock · Claude Sonnet 4.6 · EC2 Role"]
+    Spring --> FCM["Firebase FCM"]
+    Main["main push / PR merge"] --> CI["GitHub Actions · BE / FE / Markdown 검사"]
+    CI --> OIDC["GitHub OIDC · 배포 역할"]
+    OIDC --> S3
+    OIDC --> SSM["SSM · 릴리스 전환 / health 및 commit 검증"]
+    SSM --> EC2
+```
+
+- Frontend: <https://www.jachwi-sunbae.kr>, Backend: <https://api.jachwi-sunbae.kr>
+- 기능 개발은 main 기반 작업 브랜치 → 리뷰 PR → main 병합 순서입니다. 병합은 자동 운영 배포를 시작합니다.
+- 배포 실패 시 이전 정상 JAR·프론트엔드 산출물로 롤백합니다. DB·Flyway 마이그레이션은 자동으로 되돌리지 않습니다.
+- [운영 배포·권한·인증서 관리](backend/docs/operations/deployment.md), [환경변수·Bedrock 모델](backend/docs/guides/environment-variables.md#bedrock-매물-이미지-분석), [롤백](backend/docs/operations/rollback.md)을 따릅니다.
+- CodePipeline, CodeDeploy, ALB, ASG, CloudFront, Vault는 현재 운영 구성에 포함하지 않습니다. 기존 공유 AWS 리소스의 삭제 완료 여부는 별도 증빙으로 관리합니다.
+
+<details>
+<summary>이전 프로젝트 아키텍처 이미지 (이력 보존)</summary>
+
+아래 이미지는 이전 프로젝트 설계를 보존한 자료이며 현재 운영 구성은 위 다이어그램을 기준으로 합니다.
+
 ### Server
 
 <img width="2880" height="2386" alt="자취선배 서버 아키텍처" src="https://github.com/user-attachments/assets/ae32f3cd-0073-4eef-a965-23dcb9695f42" />
@@ -49,18 +84,22 @@
 
 <img width="2400" height="1440" alt="자취선배 프론트엔드 아키텍처" src="https://github.com/user-attachments/assets/4cc4023c-0f1e-4180-842a-b5993bce154b" />
 
+</details>
+
 ## 기술 스택
 
-| 분야       | 기술                                                                                                                |
-| ---------- | ------------------------------------------------------------------------------------------------------------------- |
-| Backend    | Java 21, Spring Boot 3.5, Spring JDBC, Flyway, Caffeine, Springdoc OpenAPI, Thymeleaf·OpenHTMLtoPDF, Firebase Admin |
-| Frontend   | React 19, TypeScript, Webpack, React Router, TanStack Query, Emotion                                                |
-| Mobile     | React Native, React Native WebView, Firebase Cloud Messaging, Notifee                                               |
-| Database   | MySQL(Amazon RDS)                                                                                                   |
-| Infra      | AWS VPC, EC2, RDS, S3, Bedrock, Nginx, systemd                                                                      |
-| Monitoring | Prometheus, Grafana, Micrometer, Amazon CloudWatch, Amazon SNS, PostHog, Discord                                    |
-| CI/CD      | GitHub Actions, AWS OIDC, SSM                                                                                       |
-| Test·QA    | JUnit, Testcontainers, ArchUnit, Vitest, Testing Library, MSW, Storybook, Stryker, Playwright                       |
+| 분야                 | 기술                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Backend              | Java 21, Spring Boot 3.5, Spring JDBC, Flyway, Caffeine, Springdoc OpenAPI, Thymeleaf·OpenHTMLtoPDF, Firebase Admin |
+| Frontend             | React 19, TypeScript, Webpack, React Router, TanStack Query, Emotion                                                |
+| Mobile               | React Native, React Native WebView, Firebase Cloud Messaging, Notifee                                               |
+| Database             | MySQL 8.4.13(Amazon RDS db.t4g.micro)                                                                               |
+| Infra                | AWS VPC, EC2 t4g.small, RDS, 비공개 S3, Bedrock Sonnet 4.6, Nginx, systemd, 가비아 DNS, Let's Encrypt, Certbot      |
+| Monitoring 도구·이력 | Prometheus, Grafana, Micrometer, Amazon CloudWatch, Amazon SNS, PostHog, Discord                                    |
+| CI/CD                | GitHub Actions, AWS OIDC, SSM                                                                                       |
+| Test·QA              | JUnit, Testcontainers, ArchUnit, Vitest, Testing Library, MSW, Storybook, Stryker, Playwright                       |
+
+Prometheus·Grafana·CloudWatch·SNS는 기존 모니터링 도구와 이력을 포함합니다. 새 계정의 수집·경보 적용 여부는 [모니터링 문서](backend/docs/operations/monitoring.md)에서 구분합니다.
 
 ## 팀원 소개
 

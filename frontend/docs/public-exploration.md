@@ -16,7 +16,7 @@
 
 프론트엔드에서 `PORT=3000 USE_REAL_COMMUTE_API=false POSTHOG_PROJECT_TOKEN='' npm run dev:mock`으로 실행한다. 로컬 시안은 MSW 응답이며 외부 PostHog에 전송하지 않는다. 기존 `/neighborhoods` 경로는 유지한다.
 
-최신 develop에서 공개된 통근·월세·지도 주소 API를 사용한다. 인증을 우회하거나 가짜 토큰을 생성하지 않는다.
+main에 통합된 통근·월세·지도 주소 API를 사용한다. 인증을 우회하거나 가짜 토큰을 생성하지 않는다.
 
 기록 버튼은 예전 로그인 주소(`/login`)로 이동하고, 그 주소는 홈으로 넘어가며 자동 로그인(`POST /api/auth/login`)한다. MSW 목은 Refresh 쿠키를 흉내 내지 않고 페이지를 열 때마다 같은 익명 회원(1번)으로 복원한다. 초기화(`DELETE /api/members/me`)하면 쿠키가 지워진 것처럼 다음 로그인에서 회원 번호를 하나 올린다.
 

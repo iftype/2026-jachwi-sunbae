@@ -1,6 +1,6 @@
 # 모니터링
 
-단일 EC2의 Nginx·systemd·애플리케이션 로그와 localhost 메트릭을 사용한다. 기존 ALB·ASG·dev 경보는 새 구조에 적용되지 않는다. 새 계정의 CloudWatch 로그 수집·대시보드·경보는 후속 AWS 작업이며 이 코드 수정으로 생성하지 않는다.
+단일 EC2의 Nginx·systemd·애플리케이션 로그와 localhost 메트릭을 사용한다. 기존 ALB·ASG·dev 경보는 새 구조에 적용되지 않는다. 새 계정의 CloudWatch 로그 수집·대시보드·경보 적용 여부는 별도 확인 대상이며 이번 정리에서 생성하거나 적용 완료로 기록하지 않는다.
 
 운영자가 확인할 대상은 EC2 CPU·메모리·디스크, Nginx 5xx/지연, systemd 재시작, RDS 연결, 인증서 갱신이다. 기존 JSON·GC·Thread Dump 형식은 보존한다.
 
@@ -21,7 +21,7 @@
 
 ## 애플리케이션 메트릭 (Prometheus)
 
-JVM 메모리·GC, DB 커넥션 풀, 특정 API 중 어디에 병목이 있는지 구분하기 위해 Micrometer Prometheus 레지스트리를 사용한다. dev·prod는 API 포트 80에서 `health`, `info`, `prometheus` Actuator 엔드포인트를 노출한다.
+JVM 메모리·GC, DB 커넥션 풀, 특정 API 중 어디에 병목이 있는지 구분하기 위해 Micrometer Prometheus 레지스트리를 사용한다. prod는 `127.0.0.1:8080`에서 `health`, `info`, `prometheus` Actuator 엔드포인트를 제공한다. Nginx가 외부 `/actuator` 접근을 차단하므로 EC2 내부에서 확인한다. 별도 dev 서버는 없다.
 
 ### 주요 메트릭과 PromQL
 
@@ -57,12 +57,12 @@ HTTP `uri` 태그는 실제 값이 아닌 경로 템플릿 (`/api/properties/{pr
 
 로그 파일은 다음과 같다.
 
-| 파일                                           | 내용                                | 보존                                            |
-| ---------------------------------------------- | ----------------------------------- | ----------------------------------------------- |
-| `/var/log/jachwi-sunbae/application.log`       | 애플리케이션·요청·예외 JSON         | 10MB 단위, 최대 14일·1GB                        |
-| `/var/log/jachwi-sunbae/service-events.log`    | systemd가 기록한 프로세스 종료 결과 | 종료당 한 줄을 누적하고 CloudWatch에서 7일 보존 |
-| `/var/log/jachwi-sunbae/gc.log`                | JVM GC·safepoint 기록               | JVM이 5MB마다 순환하며 파일 3개 보관            |
-| `/var/log/jachwi-diagnostics/thread-dumps.log` | 운영자가 수집한 Thread Dump         | logrotate가 2MB마다 순환하며 5개 보존           |
+| 파일                                           | 내용                                | 보존                                                     |
+| ---------------------------------------------- | ----------------------------------- | -------------------------------------------------------- |
+| `/var/log/jachwi-sunbae/application.log`       | 애플리케이션·요청·예외 JSON         | 10MB 단위, 최대 14일·1GB                                 |
+| `/var/log/jachwi-sunbae/service-events.log`    | systemd가 기록한 프로세스 종료 결과 | 종료당 한 줄 누적; CloudWatch 보존은 수집 설정 확인 필요 |
+| `/var/log/jachwi-sunbae/gc.log`                | JVM GC·safepoint 기록               | JVM이 5MB마다 순환하며 파일 3개 보관                     |
+| `/var/log/jachwi-diagnostics/thread-dumps.log` | 운영자가 수집한 Thread Dump         | logrotate가 2MB마다 순환하며 5개 보존                    |
 
 요청 로그에는 `request_id`, `http_method`, `path`, `status`, `duration_ms`를 기본 필드로 넣는다. 애플리케이션 내부 예외 로그도 같은 `request_id`를 가지므로 요청 완료 로그와 연결할 수 있다.
 
@@ -234,7 +234,9 @@ fields @timestamp, service_result, exit_code, exit_status
 
 로그만으로 CPU 고갈, 네트워크 단절, AWS 물리 호스트 장애를 항상 확정할 수는 없다. 로그가 끊긴 경우에는 EC2의 `StatusCheckFailed_System`, `StatusCheckFailed_Instance`, CPU 지표를 함께 확인한다.
 
-## dev 장애 주입
+## 과거 dev 장애 주입 절차 (이력 보존)
+
+아래 dev 도메인·공유 리소스·장애 주입 명령은 이전 환경의 절차다. 현재 운영에는 별도 dev 서버가 없으며 운영 EC2에 실행하지 않는다. 재검증은 별도로 승인된 격리 환경을 준비한 뒤 수행한다.
 
 prod와 공유하는 RDS·ALB·S3 자체를 중지하거나 보안 그룹을 변경하지 않는다. 먼저 dev에서 영향이 작은 시나리오부터 한 번씩 실행하고 시작·종료 시각을 이슈에 기록한다.
 
@@ -265,6 +267,8 @@ curl -fsS https://dev-api.jachwi-sunbae.kr/actuator/health
 100만 요청을 즉시 보내지 않는다. 별도 부하 발생기에서 1천, 1만, 10만 순서로 올리며 오류율과 지연시간을 확인한 뒤 다음 단계로 진행한다. 실제 데이터 변경 API, 로그인 API와 공유 RDS를 집중 호출하지 않는다. 최종 100만 요청 시나리오와 도구는 후속 이슈에서 결정한다.
 
 ## 자동 복구 범위
+
+아래 CloudWatch Alarm은 추가 운영 구성 시 검토할 절차이며 현재 설정 완료를 의미하지 않는다.
 
 systemd는 EC2 자체가 중지되거나 AWS 호스트에 장애가 발생한 경우 복구할 수 없다. `t4g`는 CloudWatch action based recovery 지원 대상이다. 로그 수집을 확인한 뒤 EC2 콘솔에서 각 인스턴스의 `StatusCheckFailed_System`이 1분 간격으로 2회 실패하면 `Recover this instance`를 실행하는 Alarm을 설정한다. 이 복구는 시스템 status check 장애만 대상으로 하며 애플리케이션 오류나 `StatusCheckFailed_Instance`를 복구하지 않는다.
 

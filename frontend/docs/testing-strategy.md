@@ -43,7 +43,7 @@
 
 ## 5. CI와 완료 조건
 
-PR과 `develop`·`main` 반영 시 GitHub Actions가 다음 순서로 실행합니다.
+main 대상 PR과 `main` push 시 GitHub Actions가 다음 순서로 실행합니다.
 
 ```bash
 npm run lint

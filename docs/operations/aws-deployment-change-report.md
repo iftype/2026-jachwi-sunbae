@@ -1,4 +1,20 @@
-# AWS 운영 환경 개편 완료 보고
+# AWS 운영 환경 개편 및 최종 정리 보고
+
+## 2026-12-09 최종 운영 상태
+
+운영자 제공 완료 보고 기준 개인 AWS 마이그레이션·자동 배포·실제 서비스 기능 검증을 완료했다. 이번 작업은 AWS를 재배포하지 않고 저장소의 정책 사본과 문서를 현재 운영 상태에 맞춘다.
+
+- 기본 브랜치 main, 작업 기준 `0bf13d4257a9d338fa5ae5cb91118319f3907563`, 작업 브랜치 `chore/finalize-aws-migration`.
+- 삭제 직전 GitHub 재검증: main이 develop보다 14개 커밋 앞서고 develop 고유 커밋은 0개였다. 관련 열린 PR과 활성 workflow 의존성이 없음을 확인했다. 원격 develop(`747c01069e29ebc2845d5575e2325bfe072ec378`)을 삭제하고 원격 조회로 부재를 확인했다. 다른 작업 브랜치·태그·Release는 보존했다.
+- OIDC 신뢰 정책은 조직·저장소 ID를 포함한 실제 Subject와 audience를 `StringEquals`로 제한한다. 이름만 사용한 Subject의 인증 실패와 실제 정책 수정 후 배포 성공을 운영 문서에 반영했다. 실제 IAM은 수정하지 않았다.
+- 운영 Bedrock은 `PROPERTY_AI_BEDROCK_MODELID=global.anthropic.claude-sonnet-4-6`이다. 운영자가 EC2 Role 호출과 사용자 화면의 이미지 자동입력을 확인했다. 코드 기본값 Sonnet 5.5와 추출 로직은 그대로다.
+- [README 현재 아키텍처](../../README.md#시스템-아키텍처), [운영 절차](../../backend/docs/operations/deployment.md), [환경변수](../../backend/docs/guides/environment-variables.md#bedrock-매물-이미지-분석), [DB 복원](../../backend/docs/operations/database-migrations.md#rds-백업과-복원)을 현재 기준으로 정리했다. 이전 이미지·기술 결정·테스트 이력은 보존한다.
+- main 보호 규칙은 미설정 상태다. Write 권한과 관리자 SSM 실행 권한의 관계를 명시했다. 기존 공유 AWS 리소스의 삭제 완료는 확인되지 않았으며 별도 증빙으로 관리한다.
+- 이번 변경은 문서·환경변수 예시 주석·저장소 IAM JSON에 한정한다. 기능 코드·기본 모델·API·Flyway·CI/CD 실행 조건은 변경하지 않는다. 실제 AWS 리소스 변경·환경 파일 수정·서비스 재시작을 수행하지 않는다.
+
+## 2026-12-07 구현 및 로컬 검증 이력
+
+아래는 최초 개편 당시 기록이다. 당시의 미실행·후속 작업 설명과 테스트 수치는 현재 운영 상태나 이번 정리의 검증 결과를 뜻하지 않는다. 이번 검증과 GitHub Actions 결과는 최종 정리 PR에 기록한다.
 
 검증일: 2026-12-07. 작업 브랜치: `codex/simplify-aws-deployment-main` (`origin/main`의 `73465dde`에서 분기).
 
@@ -17,7 +33,7 @@
 | 7. GitHub Variables | `AWS_ROLE_ARN`, `AWS_REGION`, `EC2_INSTANCE_ID`, `S3_BUCKET`, `API_BASE_URL`, `NAVER_MAP_CLIENT_ID`, `POSTHOG_PROJECT_TOKEN`, `POSTHOG_HOST`. 값은 [운영 문서](../../backend/docs/operations/deployment.md#github-actions와-variables)에 기록했다.      |
 | 8. OIDC 권한        | [신뢰 정책](../../deploy/iam/github-trust.json): 지정 저장소 main ref만 허용. [권한 정책](../../deploy/iam/github-deploy-policy.json): deploy prefix의 PutObject/AbortMultipartUpload, 지정 EC2·AWS-RunShellScript의 SendCommand, GetCommandInvocation. |
 | 9. 실제 테스트      | 아래 검증 결과 참조. 외부 AWS 호출은 모의 처리하고 운영 리소스에 접속하지 않았다.                                                                                                                                                                       |
-| 10. 후속 AWS 설정   | [순서와 명령](../../backend/docs/operations/deployment.md#후속-aws-작업-순서): RDS 전용 계정·기존 데이터/사진 확인, IAM·SSM·보안 그룹, bootstrap·비밀 파일, Variables·main 보호, 승인된 배포, DNS·Certbot·갱신·기능 확인.                               |
+| 10. 후속 AWS 설정   | [순서와 명령](../../backend/docs/operations/deployment.md#정기-운영-점검과-재구성-체크리스트): RDS 전용 계정·기존 데이터/사진 확인, IAM·SSM·보안 그룹, bootstrap·비밀 파일, Variables·main 보호, 승인된 배포, DNS·Certbot·갱신·기능 확인.               |
 
 ## 검증 결과
 
