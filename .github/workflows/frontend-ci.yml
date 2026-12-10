@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 env:
-  TEST_SHARDS: 2
+  TEST_SHARDS: 3
 
 # 검사를 job으로 나눠 동시에 돌린다. 필수 상태 검사는 마지막 요약 job인 `Check frontend` 하나다.
 # 경로 필터 대신 각 job이 처음에 직접 판정해서, 프론트엔드 변경이 없으면 단계만 건너뛰고 성공으로 끝난다.
@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: frontend
