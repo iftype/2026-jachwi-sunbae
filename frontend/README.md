@@ -158,7 +158,7 @@ npm run storybook:build
 
 - [Storybook 미리보기](https://woowacourse-teams.github.io/2026-jachwi-sunbae/)
 - `.github/workflows/storybook-pages.yml`이 `main` push마다 정적 Storybook을 빌드하고 배포합니다.
-- 2026-12-09 최신 main의 Storybook 빌드는 성공했지만 `github-pages` 환경 보호 규칙이 main 배포를 거부했습니다([실행 결과](https://github.com/woowacourse-teams/2026-jachwi-sunbae/actions/runs/48058865407)). 환경의 허용 브랜치 설정은 운영 담당자가 별도로 확인해야 하며 이번 정리에서 변경하지 않았습니다.
+- 프론트엔드 변경이 없는 push(백엔드만, 문서만)는 빌드와 배포를 건너뜁니다. 직전 main과 비교하므로 놓친 변경이 있으면 Actions에서 `Storybook Pages`를 수동 실행합니다.
 
 Storybook에서는 구현 내부가 아니라 기본·로딩·에러·빈 상태처럼 사용자가 보는 상태를 확인합니다. 지도 SDK처럼 외부 환경에 의존하는 화면은 Storybook 대상에서 제외하고 별도 통합·E2E 테스트로 다룹니다.
 
