@@ -2,7 +2,7 @@ name: Frontend CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, ci-measure-base]
   workflow_dispatch:
   workflow_call:
     inputs:
