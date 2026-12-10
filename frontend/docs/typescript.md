@@ -92,16 +92,16 @@ const journey = parseJourney(JSON.parse(sessionStorage.getItem(KEY) ?? 'null'));
 
 ## 4. 타입 검사가 일어나는 지점
 
-| 순서 | 지점                     | 타입을 검사하는가                                                                                        | 실패하면                                          |
-| ---- | ------------------------ | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 1    | 편집기                   | TypeScript 언어 서버가 `tsconfig.json`(`strict`)으로 검사한다.                                           | 밑줄만 뜬다. 막지 않는다.                         |
-| 2    | 개발 서버(`npm run dev`) | 하지 않는다. `babel-loader`의 `@babel/preset-typescript`는 타입을 지우기만 한다.                         | 타입 오류가 있어도 화면이 뜬다.                   |
-| 3    | 테스트(`npm test`)       | 하지 않는다. Vitest도 타입을 지우고 실행한다.                                                            | 타입 오류가 있어도 테스트가 통과할 수 있다.       |
-| 4    | `npm run typecheck`      | `tsc --noEmit`이 `src`와 `test`를 검사한다. 번들은 만들지 않는다.                                        | 0이 아닌 코드로 끝난다.                           |
-| 5    | `npm run lint`           | 타입 검사는 하지 않는다. 1절의 규칙을 문법으로 검사한다(`--max-warnings=0`).                             | 0이 아닌 코드로 끝난다.                           |
-| 6    | `npm run build`          | `npm run typecheck && npm run build:bundle`이라 타입 검사가 먼저 돈다(`dacd8030`, #173).                 | 타입 오류가 있으면 번들을 만들지 않는다.          |
-| 7    | CI(`Frontend CI`)        | main 대상 PR과 Release 호출에서 `Check frontend` job이 버전·lint·format·typecheck·test·build를 실행한다. | 한 단계라도 실패하면 `Check frontend`가 실패한다. |
-| 8    | 병합 차단                | `main`의 ruleset이 `Check frontend`를 필수 상태 검사로 요구한다(리뷰 승인과 함께).                       | 병합 버튼이 막힌다.                               |
+| 순서 | 지점                     | 타입을 검사하는가                                                                                                                                                   | 실패하면                                           |
+| ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1    | 편집기                   | TypeScript 언어 서버가 `tsconfig.json`(`strict`)으로 검사한다.                                                                                                      | 밑줄만 뜬다. 막지 않는다.                          |
+| 2    | 개발 서버(`npm run dev`) | 하지 않는다. `babel-loader`의 `@babel/preset-typescript`는 타입을 지우기만 한다.                                                                                    | 타입 오류가 있어도 화면이 뜬다.                    |
+| 3    | 테스트(`npm test`)       | 하지 않는다. Vitest도 타입을 지우고 실행한다.                                                                                                                       | 타입 오류가 있어도 테스트가 통과할 수 있다.        |
+| 4    | `npm run typecheck`      | `tsc --noEmit`이 `src`와 `test`를 검사한다. 번들은 만들지 않는다.                                                                                                   | 0이 아닌 코드로 끝난다.                            |
+| 5    | `npm run lint`           | 타입 검사는 하지 않는다. 1절의 규칙을 문법으로 검사한다(`--max-warnings=0`).                                                                                        | 0이 아닌 코드로 끝난다.                            |
+| 6    | `npm run build`          | `npm run typecheck && npm run build:bundle`이라 타입 검사가 먼저 돈다(`dacd8030`, #173).                                                                            | 타입 오류가 있으면 번들을 만들지 않는다.           |
+| 7    | CI(`Frontend CI`)        | main 대상 PR에서 버전, lint, format, typecheck, test, build를 job으로 나눠 돌리고 요약 job `Check frontend`가 모은다. Release는 PR에서 통과한 커밋이면 빌드만 한다. | 한 job이라도 실패하면 `Check frontend`가 실패한다. |
+| 8    | 병합 차단                | `main`의 ruleset이 `Check frontend`를 필수 상태 검사로 요구한다(리뷰 승인과 함께).                                                                                  | 병합 버튼이 막힌다.                                |
 
 정리하면 타입 오류와 린트 위반은 로컬에서 놓쳐도 7번과 8번에서 병합 전에 걸린다. 실행 중 값의 모양은 어느 단계의 타입 검사도 보지 않으므로 3절의 검증 코드와 그 테스트가 맡는다.
 

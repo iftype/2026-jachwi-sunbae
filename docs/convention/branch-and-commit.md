@@ -17,9 +17,10 @@
 main 변경은 PR, 승인 1명 이상, 필수 리뷰 해결과 최신 브랜치 검사를 거친다. 관리자도 직접 푸시·강제 푸시하지 않는다. 저장소 Write 권한은 필요한 담당자만 유지하고, 배포 workflow·IAM 정책·배포 스크립트 변경은 권한 있는 팀원이 검토한다. main push는 OIDC 역할로 지정 EC2에서 관리자 SSM 명령을 실행할 수 있으므로 저장소 쓰기 권한이 운영 권한으로 이어진다.
 
 - `Build`, `Check frontend`, `Check Markdown`을 필수 상태 검사로 유지한다. 새 재사용 워크플로를 반영한 후 GitHub에서 실제 검사 이름을 확인한다.
-- 필수 워크플로에는 경로 필터를 두지 않는다. main 대상 PR에서 검사하며 main push는 Release가 같은 검사를 재사용한 뒤 배포한다.
+- 필수 워크플로에는 경로 필터를 두지 않는다. 변경이 없는 파트는 job 안에서 판정해 단계만 건너뛰고 검사는 성공으로 남긴다. main 대상 PR에서 검사하며 main push는 Release가 같은 워크플로를 재사용한 뒤 배포한다.
+- 프론트엔드는 Release에서 배포 커밋을 병합한 PR의 마지막 커밋이 `Check frontend`를 통과했으면 lint, format, typecheck, test를 다시 돌리지 않고 빌드만 한다. PR을 찾지 못하거나(직접 push) 통과 기록이 없으면 모든 검사를 돌린다.
 - `Check visual verdict` 등 기존 추가 검사도 main 보호 규칙에 맞춰 확인한다.
-- 프론트엔드 버전·lint·format·typecheck·test·build는 `Check frontend`에서 실행한다. 백엔드는 `Build`, 문서는 `Check Markdown`에서 검사한다.
+- 프론트엔드 버전·lint·format·typecheck·test·build는 `Frontend CI`의 job으로 나눠 동시에 돌리고, 요약 job `Check frontend`가 결과를 모은다. 백엔드는 `Build`, 문서는 `Check Markdown`에서 검사한다.
 
 ## 브랜치 이름
 

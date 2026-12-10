@@ -1,0 +1,70 @@
+name: Detect frontend checks
+description: 프론트엔드 lint, typecheck, test를 돌려야 하는지 판정한다. pull_request는 fetch-depth 2 이상으로 체크아웃해야 한다.
+
+inputs:
+  production:
+    description: Release가 production으로 부른 실행이면 'true'
+    default: "false"
+
+outputs:
+  frontend:
+    description: 프론트엔드 검사가 필요하면 'true'
+    value: ${{ steps.decide.outputs.frontend }}
+
+runs:
+  using: composite
+  steps:
+    - name: Decide frontend checks
+      id: decide
+      shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        PRODUCTION: ${{ inputs.production }}
+        REPOSITORY: ${{ github.repository }}
+        SOURCE_COMMIT_ID: ${{ github.sha }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        decide() {
+          echo "frontend=$1" >> "${GITHUB_OUTPUT}"
+          echo "$2" >> "${GITHUB_STEP_SUMMARY}"
+          echo "$2"
+        }
+
+        # PR은 병합 결과 커밋(refs/pull/N/merge)을 받으므로 첫 부모가 대상 브랜치 끝이다.
+        if [[ "${EVENT_NAME}" == "pull_request" ]]; then
+          CHANGED_FILES="$(git diff --name-only HEAD^1 HEAD)"
+          if grep -Eq '^(frontend/|\.github/workflows/frontend-ci\.yml$|\.github/actions/(setup-frontend|detect-frontend-changes)/)' <<< "${CHANGED_FILES}"; then
+            decide true "프론트엔드 변경이 있어 검사한다."
+          else
+            decide false "프론트엔드 변경이 없어 검사를 생략한다."
+          fi
+          exit 0
+        fi
+
+        if [[ "${PRODUCTION}" != "true" ]]; then
+          decide true "PR 밖 실행이라 모든 검사를 한다."
+          exit 0
+        fi
+
+        # 배포 커밋이 병합된 PR에서 왔고 그 PR의 마지막 커밋이 Check frontend를 통과했으면
+        # 같은 검사를 다시 돌리지 않는다. 확인하지 못하면(직접 push, API 실패) 모두 검사한다.
+        # gh api는 실패해도 오류 본문을 표준 출력에 쓰므로 종료 코드로 거른다.
+        if ! PULLS="$(gh api "repos/${REPOSITORY}/commits/${SOURCE_COMMIT_ID}/pulls" \
+          --jq ".[] | select(.merged_at != null and .merge_commit_sha == \"${SOURCE_COMMIT_ID}\") | .head.sha")"; then
+          PULLS=""
+        fi
+        PR_HEAD="$(head -n 1 <<< "${PULLS}")"
+        if [[ -z "${PR_HEAD}" ]]; then
+          decide true "배포 커밋을 병합한 PR을 찾지 못해 모든 검사를 한다."
+          exit 0
+        fi
+
+        if ! PASSED="$(gh api "repos/${REPOSITORY}/commits/${PR_HEAD}/check-runs?check_name=Check%20frontend&filter=latest" \
+          --jq '[.check_runs[] | select(.conclusion == "success")] | length')"; then
+          PASSED=0
+        fi
+        if [[ "${PASSED}" =~ ^[0-9]+$ && "${PASSED}" -gt 0 ]]; then
+          decide false "PR 마지막 커밋 ${PR_HEAD}이 Check frontend를 통과해 빌드만 한다."
+        else
+          decide true "PR 마지막 커밋 ${PR_HEAD}의 Check frontend 통과를 찾지 못해 모든 검사를 한다."
+        fi

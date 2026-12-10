@@ -17,6 +17,11 @@ jobs:
     uses: ./.github/workflows/backend-ci.yml
   frontend:
     uses: ./.github/workflows/frontend-ci.yml
+    # 배포 커밋의 PR과 그 PR의 Check frontend 결과를 읽어 이미 통과한 검사를 다시 돌리지 않는다.
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     with:
       production: true
   markdown:
